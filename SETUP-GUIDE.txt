@@ -12,9 +12,8 @@ version, as an ISO file. Neither the port nor the mod includes the game.
 
 2. THE PORT AND THE MOD, THE EASY WAY
 
-Download Budokai3Access-1.0.11-with-port-1.4.3.1.zip from the mod's latest
-release:
-https://github.com/BlindChallengerX/BudokaiAccess/releases/latest
+Download Budokai3Access-with-port.zip, always the latest version of the mod:
+https://github.com/BlindChallengerX/BudokaiAccess/releases/latest/download/Budokai3Access-with-port.zip
 
 It holds NovaPowers' port, version 1.4.3.1 (the version the mod is tested
 with), unchanged, with the mod already added. The port changes often and
@@ -22,7 +21,7 @@ newer versions may not work with the mod, so this copy stays available
 there.
 
 Unzip it, for example into C:\Games. You get a folder called "Budokai 3
-Access 1.0.11 with port 1.4.3.1". This is your game folder; it has
+Access" with the mod's version and "with port 1.4.3.1" in its name. This is your game folder; it has
 dbz3.exe in it. Its "READ ME FIRST.txt" says the same as this guide.
 
 Put the game's ISO file into that folder, next to dbz3.exe. The port finds
@@ -41,8 +40,8 @@ https://github.com/novapowers0/DBZ-Budokai-3-HD-Collection/releases/download/v1.
 Unzip it into a new folder, for example C:\Games\DBZ3, and put the game's
 ISO file into that folder, next to dbz3.exe.
 
-Then download Budokai3Access-1.0.11.zip from the same release page as
-above and unzip it into the same game folder.
+Then download the mod on its own and unzip it into the same game folder:
+https://github.com/BlindChallengerX/BudokaiAccess/releases/latest/download/Budokai3Access.zip
 
 The port's own instructions are in Spanish. You don't need them for this.
 
