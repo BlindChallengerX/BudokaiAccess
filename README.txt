@@ -5,8 +5,8 @@ your screen reader (NVDA, JAWS and others), or the Windows voice if none is
 running.
 
 Budokai 1 Access, the same kind of mod for Budokai 1, comes from the same
-page. BudokaiAccess-1and3.zip holds both mods:
-https://github.com/BlindChallengerX/BudokaiAccess/releases/latest
+page. BudokaiAccess-1and3.zip holds both mods, always the latest version:
+https://github.com/BlindChallengerX/BudokaiAccess/releases/latest/download/BudokaiAccess-1and3.zip
 
 
 WHAT YOU NEED
@@ -15,10 +15,10 @@ WHAT YOU NEED
   360, USA version, as an ISO file.
 - The Budokai 3 HD PC port by NovaPowers. Tested with versions 1.4.3.1 and
   1.4.2.3. The easiest way to get it is the ready-to-play download on the
-  mod's release page, Budokai3Access-1.0.11-with-port-1.4.3.1.zip: the
-  port 1.4.3.1, unchanged, with this mod already added. It stays there
-  even as the port moves on:
-  https://github.com/BlindChallengerX/BudokaiAccess/releases/latest
+  mod's release page, Budokai3Access-with-port.zip: the port 1.4.3.1,
+  unchanged, with the latest version of this mod already added. It stays
+  there even as the port moves on:
+  https://github.com/BlindChallengerX/BudokaiAccess/releases/latest/download/Budokai3Access-with-port.zip
   The port on its own:
   https://github.com/novapowers0/DBZ-Budokai-3-HD-Collection/releases/tag/v1.4.3.1
 SETUP-GUIDE.txt on the mod's GitHub page explains the whole setup in
@@ -28,13 +28,14 @@ English.
 INSTALL
 
 With the ready-to-play download:
-1. Unzip Budokai3Access-1.0.11-with-port-1.4.3.1.zip, for example into
+1. Unzip Budokai3Access-with-port.zip, for example into
    C:\Games. The folder it makes is your game folder.
 2. Put your game ISO file into that folder, next to dbz3.exe.
 3. Run "Play Budokai 3 Access.exe" from that folder.
 
 If you already have the port:
-1. Unzip Budokai3Access-1.0.11.zip into the game folder, the folder with dbz3.exe.
+1. Unzip Budokai3Access.zip into the game folder, the folder with dbz3.exe.
+   https://github.com/BlindChallengerX/BudokaiAccess/releases/latest/download/Budokai3Access.zip
 2. Run "Play Budokai 3 Access.exe" from that folder.
 
 If Windows says "Windows protected your PC", choose "More info", then
@@ -400,7 +401,7 @@ ORIGINAL MUSIC (OPTIONAL, NOT INCLUDED)
 The HD Collection replaced the original American soundtrack from the PS2
 release. If you own the PS2 version of Budokai 3 (USA), the separate
 program "Budokai 3 Original Music" puts the old music back from your disc:
-https://github.com/BlindChallengerX/BudokaiAccess/releases/tag/music-1.0
+https://github.com/BlindChallengerX/BudokaiAccess/releases/latest/download/BudokaiOriginalMusic.zip
 The music is not included here and the mod works the same without it.
 
 
