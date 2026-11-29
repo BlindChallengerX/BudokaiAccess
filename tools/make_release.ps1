@@ -37,3 +37,7 @@ $z = [IO.Compression.ZipFile]::OpenRead($zip)
 $z.Entries | ForEach-Object { "{0,-45} {1,9}" -f $_.FullName, $_.Length }
 $z.Dispose()
 "$zip  ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
+# a fixed-name copy for links that always get the latest version: releases/latest/download/Budokai3Access.zip
+# (upload both; also upload Budokai3Access-with-port.zip next to the with-port zip, and keep BudokaiAccess-1and3.zip)
+Copy-Item -LiteralPath $zip -Destination (Join-Path $rel "Budokai3Access.zip") -Force
+(Join-Path $rel "Budokai3Access.zip")
