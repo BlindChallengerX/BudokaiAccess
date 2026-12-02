@@ -37,11 +37,15 @@ void buttons_load(void) {
     g_ps_buttons = !strncmp(line, "playstation", 11);
 }
 
-void buttons_toggle(void) {
-    g_ps_buttons = !g_ps_buttons;
+void buttons_set(int ps) {
+    g_ps_buttons = ps;
     wchar_t p[MAX_PATH]; path(p);
     FILE *f = _wfopen(p, L"w");
     if (f) { fputs(g_ps_buttons ? "playstation\n" : "xbox\n", f); fclose(f); }
+}
+
+void buttons_toggle(void) {
+    buttons_set(!g_ps_buttons);
     speak(g_ps_buttons ? L"PlayStation button names" : L"Xbox button names", 1);
 }
 

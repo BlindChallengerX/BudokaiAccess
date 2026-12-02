@@ -51,11 +51,14 @@ static void h_get_state(PPCContext *c, uint8_t *b) {
         if (g_inject_ry) *(uint16_t *)gptr(st + 14) = _byteswap_ushort((uint16_t)g_inject_ry);
     } else if (g_inject_on) { g_inject_on = 0; InterlockedIncrement(&g_pkt_bias); }
     if (g_pkt_bias) w32(st, g32(st) + (uint32_t)g_pkt_bias);
-    if ((btn & 3) && !(g_pad_buttons & 3)) InterlockedIncrement(&g_pad_moves);
+    int moved = (btn & 3) && !(g_pad_buttons & 3);
     g_pad_buttons = btn;
     g_pad_lt = g8(st + 6); g_pad_rt = g8(st + 7);
     g_pad_lx = (int16_t)g16(st + 8); g_pad_ly = (int16_t)g16(st + 10);
     g_pad_rx = (int16_t)g16(st + 12); g_pad_ry = (int16_t)g16(st + 14);
+    /* the mod's settings menu is open (or its closing press is still held): the game sees nothing */
+    if (settings_blocking()) memset(gptr(st + 4), 0, 12);
+    else if (moved) InterlockedIncrement(&g_pad_moves);
 }
 
 static const struct { const char *name; uint16_t bit; } k_btn[] = {
@@ -90,6 +93,15 @@ typedef uint32_t (*ui_state_fn)(void *self, uint32_t user, void *state);
 static ui_state_fn o_ui_state;
 static void *g_ui_state_target;
 static volatile LONG g_ui_edges;          /* buttons newly pressed on port screens, taken by ship.c */
+/* Player 1's buttons and left stick before anything blanks them (settings menu). */
+static volatile uint16_t g_pad_raw;
+static volatile int16_t g_pad_raw_ly;
+static volatile DWORD g_pad_raw_tick;
+uint16_t pad_raw_buttons(int16_t *ly) {
+    if (GetTickCount() - g_pad_raw_tick < 250) { if (ly) *ly = g_pad_raw_ly; return g_pad_raw; }
+    if (ly) *ly = g_pad_ly;
+    return g_pad_buttons;                 /* ports without the UI read: the game's read */
+}
 uint16_t pad_ui_take_edges(void) { return (uint16_t)InterlockedExchange(&g_ui_edges, 0); }
 
 static uint32_t h_ui_state(void *self, uint32_t user, void *state) {
@@ -98,6 +110,9 @@ static uint32_t h_ui_state(void *self, uint32_t user, void *state) {
     if (user == 0 && state && r == 0) {
         static uint16_t prev;
         uint16_t b = _byteswap_ushort(*(uint16_t *)((uint8_t *)state + 4));
+        g_pad_raw = b;
+        g_pad_raw_ly = (int16_t)_byteswap_ushort(*(uint16_t *)((uint8_t *)state + 10));
+        g_pad_raw_tick = GetTickCount();
         /* the left stick counts as the D-pad (port screens treat it so) */
         int16_t lx = (int16_t)_byteswap_ushort(*(uint16_t *)((uint8_t *)state + 8));
         int16_t ly = (int16_t)_byteswap_ushort(*(uint16_t *)((uint8_t *)state + 10));
@@ -107,6 +122,9 @@ static uint32_t h_ui_state(void *self, uint32_t user, void *state) {
         if (b & ~prev) InterlockedOr(&g_ui_edges, (LONG)(b & ~prev));
         prev = b;
     }
+    /* The game's own pad read comes through here too (port 1.5.7), so blanking it here keeps
+     * both the game and the port's screens away from the mod's settings menu. */
+    if (user == 0 && state && r == 0 && settings_blocking()) memset((uint8_t *)state + 4, 0, 12);
     if (user == 0 && state && g_inject && GetTickCount() < g_inject_until) {
         if (r != 0) { memset(state, 0, 16); r = 0; }    /* testing with no pad plugged in */
         *(uint16_t *)((uint8_t *)state + 4) |= _byteswap_ushort(g_inject);

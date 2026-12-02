@@ -66,7 +66,7 @@ static void vol_load(void) {
     int v; if (fscanf(f, "%d", &v) == 1 && v >= 10 && v <= 200) g_vol = v;
     fclose(f);
 }
-void fight_volume(int dir) {
+void fight_volume_set(int dir) {
     int v = g_vol + 10 * dir;
     if (v < 10) v = 10;
     if (v > 200) v = 200;
@@ -74,7 +74,10 @@ void fight_volume(int dir) {
     wchar_t p[MAX_PATH]; vol_path(p);
     FILE *f = _wfopen(p, L"w");
     if (f) { fprintf(f, "%d\n", v); fclose(f); }
-    speakf(1, "Sound volume %d percent", v);
+}
+void fight_volume(int dir) {
+    fight_volume_set(dir);
+    speakf(1, "Sound volume %d percent", g_vol);
 }
 
 typedef struct { float x, y, z; } V3;
@@ -222,21 +225,50 @@ void fight_describe(void) {
     speak_utf8(buf, 1);
 }
 
+/* Dragon Universe guide beep, kept in Budokai3Access\guide_beep.txt ("off" or "on"). */
+static void beep_path(wchar_t *p) { swprintf(p, MAX_PATH, L"%lsguide_beep.txt", g_mod_dir); }
+static void beep_load(void) {
+    wchar_t p[MAX_PATH]; beep_path(p);
+    FILE *f = _wfopen(p, L"r");
+    if (!f) return;
+    char w[16] = "";
+    if (fscanf(f, "%15s", w) == 1) g_beeps_on = strcmp(w, "off") != 0;
+    fclose(f);
+}
+void fight_set_beeps(int on) {
+    g_beeps_on = on;
+    wchar_t p[MAX_PATH]; beep_path(p);
+    FILE *f = _wfopen(p, L"w");
+    if (f) { fputs(on ? "on\n" : "off\n", f); fclose(f); }
+}
 void fight_toggle_beeps(void) {
-    g_beeps_on = !g_beeps_on;
+    fight_set_beeps(!g_beeps_on);
     speak(g_beeps_on ? L"Guide beep on" : L"Guide beep off", 1);
 }
 
-/* Shift+F6 in a fight or menu: subtle hum, steady tone, off, and round. */
-void fight_cycle_distance(void) {
-    g_dist_mode = g_dist_mode == DIST_SUBTLE ? DIST_STEADY : g_dist_mode == DIST_STEADY ? DIST_OFF : DIST_SUBTLE;
+/* Distance sound for the settings menu, in the order subtle hum, steady tone, off. */
+static const int k_dist_order[3] = { DIST_SUBTLE, DIST_STEADY, DIST_OFF };
+const wchar_t *fight_distance_name(void) {
+    return g_dist_mode == DIST_SUBTLE ? L"subtle hum" : g_dist_mode == DIST_STEADY ? L"steady tone" : L"off";
+}
+void fight_distance_step(int dir) {
+    int i = 0;
+    while (i < 3 && k_dist_order[i] != g_dist_mode) i++;
+    g_dist_mode = k_dist_order[((i % 3) + dir + 3) % 3];
     static const char *const names[] = { "off", "subtle", "steady" };
     wchar_t p[MAX_PATH]; dist_path(p);
     FILE *f = _wfopen(p, L"w");
     if (f) { fprintf(f, "%s\n", names[g_dist_mode]); fclose(f); }
+}
+
+/* Shift+F6 in a fight or menu: subtle hum, steady tone, off, and round. */
+void fight_cycle_distance(void) {
+    fight_distance_step(1);
     speak(g_dist_mode == DIST_SUBTLE ? L"Distance sound: subtle hum"
           : g_dist_mode == DIST_STEADY ? L"Distance sound: steady tone" : L"Distance sound off", 1);
 }
+
+int fight_get_volume(void) { return g_vol; }
 
 /* ---------- health and ki ----------
  * Gauge blocks, one per side, 0x1e0 apart: +0 max health, +4 health,
@@ -683,6 +715,7 @@ void fight_init(void) {
     InitializeCriticalSection(&g_lock);
     vol_load();
     dist_load();
+    beep_load();
     g_audio_stop = 0;
     g_audio_thread = CreateThread(NULL, 0, audio_thread, NULL, 0, NULL);
 }

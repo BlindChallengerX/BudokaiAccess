@@ -59,10 +59,23 @@ int game_has_focus(void) {
     return pid == GetCurrentProcessId();
 }
 
-/* Keys the mod listens to. F1, F3, F4, F7 and F10 belong to the port (quick
- * menu, FPS panel, settings, achievements, dev overlay), so the mod stays off
- * them. */
-static const int k_keys[] = { VK_F2, VK_F5, VK_F6, VK_F8, VK_F9, VK_F11, VK_F12, VK_PRIOR, VK_NEXT };
+/* Keys the mod listens to. F1, F3, F4, F7, F9 and F10 belong to the port
+ * (quick menu, FPS panel, settings, achievements, hide HUD, dev overlay), so
+ * the mod stays off them. */
+static const int k_keys[] = { VK_F2, VK_F5, VK_F6, VK_F8, VK_F11, VK_F12, VK_PRIOR, VK_NEXT };
+
+/* "Budokai 3 Access loaded", or "... updated to version X" right after the
+ * launcher installed an update (it leaves Budokai3Access\updated.txt). */
+static void say_loaded(void) {
+    wchar_t p[MAX_PATH], line[128];
+    swprintf(p, MAX_PATH, L"%lsupdated.txt", g_mod_dir);
+    FILE *f = _wfopen(p, L"r");
+    char v[32] = "";
+    if (f) { if (fscanf(f, "%31s", v) != 1) v[0] = 0; fclose(f); DeleteFileW(p); }
+    if (v[0]) swprintf(line, 128, L"Budokai 3 Access updated to version %hs", v);
+    else swprintf(line, 128, L"Budokai 3 Access loaded");
+    speak(line, 0);
+}
 #define NKEYS (int)(sizeof k_keys / sizeof k_keys[0])
 
 static volatile int g_stop;
@@ -97,7 +110,7 @@ static DWORD WINAPI mod_thread(LPVOID unused) {
             if (!game_has_focus()) focus_since = 0;
             else if (!focus_since) focus_since = GetTickCount();
             else if (GetTickCount() - focus_since > 1000) {
-                speak(L"Budokai 3 Access nightly loaded", 0);
+                say_loaded();
                 announced = 1;
             }
         }
@@ -109,6 +122,7 @@ static DWORD WINAPI mod_thread(LPVOID unused) {
                 down[i] = d;
             }
         }
+        settings_poll();
         selfcheck_poll();
         if (selfcheck_failed()) continue;      /* hooks are off: keep quiet, keep the game safe */
         game_poll();

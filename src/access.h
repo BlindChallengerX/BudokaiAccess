@@ -4,7 +4,7 @@
 #include <windows.h>
 #include <stdint.h>
 
-#define MOD_VERSION "1.2.0-nightly"   /* nightly branch: port 1.5 support, may break; stable is main */
+#include "version.h"   /* MOD_VERSION */
 
 extern wchar_t g_game_dir[MAX_PATH];   /* folder of dbz3.exe, with trailing backslash */
 extern wchar_t g_mod_dir[MAX_PATH];    /* g_game_dir + "Budokai3Access\" */
@@ -28,6 +28,7 @@ void speak_utf8(const char *text, int interrupt);
 extern volatile int g_ps_buttons;
 void buttons_load(void);
 void buttons_toggle(void);
+void buttons_set(int ps);              /* quiet, saved (settings menu) */
 const char *btn_name(const char *xbox);
 wchar_t *buttons_rewrite(const wchar_t *in);
 void speakf(int interrupt, const char *fmt, ...);
@@ -78,6 +79,7 @@ void pad_init(void);
 void pad_shutdown(void);
 void pad_inject(const char *names, int ms);
 void pad_pin(uint32_t addr, uint32_t val, int ms);
+uint16_t pad_raw_buttons(int16_t *ly);   /* player 1 as held, even while the settings menu blanks the game's view */
 extern volatile uint16_t g_pad_buttons;
 extern volatile LONG g_pad_moves;
 extern volatile uint8_t g_pad_lt, g_pad_rt;
@@ -166,6 +168,17 @@ void fight_status(void);
 void fight_toggle_beeps(void);      /* Dragon Universe guide beep on / off */
 void fight_cycle_distance(void);    /* fight distance sound: subtle hum, steady tone, off */
 void fight_tone(int slot, float f0, float f1, float seconds, float gain, float pan);
+/* settings menu: quiet setters, saved */
+void fight_set_beeps(int on);
+const wchar_t *fight_distance_name(void);
+void fight_distance_step(int dir);
+int fight_get_volume(void);
+void fight_volume_set(int dir);
+/* settings.c: F11 menu with every mod toggle */
+int settings_is_open(void);
+int settings_blocking(void);          /* the game gets no pad / keyboard input */
+void settings_toggle(int by_pad);
+void settings_poll(void);
 void fight_volume(int dir);   /* +1 / -1: all mod sounds 10 percent louder / quieter */
 
 /* du.c: Dragon Universe map */

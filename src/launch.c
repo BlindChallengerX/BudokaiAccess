@@ -19,16 +19,25 @@
  *   3. makes sure dbz3_user.toml has "audio_maxqframes = 3" and keyboard
  *      controls, and once switches controllers to SDL (see below);
  *   4. starts dbz3.exe, unless run with --repair (used by the build scripts).
- * It only copies and renames files inside the game folder. What it did is
- * written to Budokai3Access\launch.log.
+ * Before all that it checks for updates of the port and the mod (update.inc).
+ * Apart from updates it only copies and renames files inside the game folder.
+ * What it did is written to Budokai3Access\launch.log.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <wininet.h>
+#include <bcrypt.h>
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <wchar.h>
+#include "prism.h"
+#include "version.h"
+#define MOD_VERSION_PLAIN MOD_VERSION
 
 static wchar_t g_dir[MAX_PATH];
 static FILE *g_log;
@@ -338,6 +347,8 @@ static void tag_b1_ports(void) {
     FindClose(h);
 }
 
+#include "update.inc"
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     (void)inst; (void)prev; (void)show;
     GetModuleFileNameW(NULL, g_dir, MAX_PATH);
@@ -346,10 +357,39 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     wchar_t logp[MAX_PATH];
     swprintf(logp, MAX_PATH, L"%lsBudokai3Access\\launch.log", g_dir);
     g_log = _wfopen(logp, L"a, ccs=UTF-8");
-    int repair_only = cmd && wcsstr(cmd, L"--repair") != NULL;
+    logw(L"Budokai 3 Access launcher %hs", MOD_VERSION);
+
+    /* the launcher's own arguments */
+    static wchar_t args[4 * MAX_PATH];
+    wcsncpy(args, cmd ? cmd : L"", sizeof args / sizeof *args - 1);
+    wchar_t src[512] = L"", fake[64] = L"", fake_port[64] = L"";
+    int repair_only = wcsstr(args, L"--repair") != NULL;
+    int updated = wcsstr(args, L"--updated") != NULL, only = wcsstr(args, L"--update-only") != NULL;
+    int no_update = wcsstr(args, L"--no-update") != NULL, src_arg = wcsstr(args, L"--update-url") != NULL;
+    strip_arg(args, L"--repair", 0, NULL, 0);
+    strip_arg(args, L"--updated", 0, NULL, 0);
+    strip_arg(args, L"--update-only", 0, NULL, 0);
+    strip_arg(args, L"--no-update", 0, NULL, 0);
+    strip_arg(args, L"--update-url", 1, src, 512);
+    strip_arg(args, L"--fake-version", 1, fake, 64);
+    strip_arg(args, L"--fake-port", 1, fake_port, 64);
+
     wchar_t exe[MAX_PATH];
     swprintf(exe, MAX_PATH, L"%lsdbz3.exe", g_dir);
     if (!exists(exe)) { fail(L"Put Play Budokai 3 Access.exe in the game folder, next to dbz3.exe."); return 1; }
+    update_cleanup();
+    if (!repair_only && !updated && !no_update) {
+        char cur[64], curp[64];
+        if (fake[0]) WideCharToMultiByte(CP_UTF8, 0, fake, -1, cur, sizeof cur, NULL, NULL); else strcpy(cur, MOD_VERSION);
+        unsigned long long port = exe_version();
+        if (fake_port[0]) { WideCharToMultiByte(CP_UTF8, 0, fake_port, -1, curp, sizeof curp, NULL, NULL); port = ver_num(curp); }
+        /* the new launcher gets the same arguments, minus the pretend versions */
+        static wchar_t pass[5 * MAX_PATH];
+        swprintf(pass, sizeof pass / sizeof *pass, L"%ls%ls%ls%ls%ls", args, only ? L" --update-only" : L"",
+                 src_arg ? L" --update-url \"" : L"", src_arg ? src : L"", src_arg ? L"\"" : L"");
+        if (update_run(src_arg ? src : UPDATE_URL, cur, port, pass)) { if (g_log) fclose(g_log); return 0; }
+    }
+    if (only) { logw(L"update-only run: not starting the game"); if (g_log) fclose(g_log); return 0; }
     unsigned long long ver = exe_version();
     int plugins = ver >= PORT_WITH_PLUGINS;
     logw(L"port %u.%u.%u.%u: %ls", (unsigned)(ver >> 48), (unsigned)(ver >> 32) & 0xffff, (unsigned)(ver >> 16) & 0xffff,

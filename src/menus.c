@@ -44,6 +44,8 @@ static Menu k_menus[] = {
     { "# CHARASEL #", NULL, 0, 0, 1, 3, { "Normal", "Custom", "Edit Skills" }, -1 },
     /* Dueling: who plays. */
     { "# VS MODE #", "VS CHARASEL", 0, 0x53, 1, 4, { "1 P versus computer", "1 P versus 2 P", "Computer versus 2 P", "Computer versus computer" }, -1, 1 },
+    /* Practice: on your own or with Kami's lessons (his description of each is read after it). */
+    { "# PRAC MODE #", NULL, 0, 0x5e, 1, 2, { "Practice", "Training" }, -1 },
     /* Dragon Arena: who fights. */
     { "# ARENA MODE #", "# ARENA CHARASE", 0, 0x35, 1, 3, { "1 P versus computer", "1 P versus 2 P", "Computer versus computer" }, -1 },
     /* Dragon Universe title menu. */

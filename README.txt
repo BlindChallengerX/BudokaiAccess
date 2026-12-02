@@ -1,24 +1,16 @@
-Budokai 3 Access 1.2.0 nightly
+Budokai 3 Access 1.3.0
 
 A screen reader mod for Dragon Ball Z Budokai 3 on PC. It speaks through
 your screen reader (NVDA, JAWS and others), or the Windows voice if none is
 running.
 
-THIS IS A NIGHTLY BUILD. It follows the newest versions of the port (1.5
-and later), which change almost every day, so expect rough edges. If you
-want things to just work, use the stable build instead (1.0.11, for port
-1.4), from the page's latest release:
-https://github.com/BlindChallengerX/BudokaiAccess/releases/latest
-You can tell the builds apart: this one says "Budokai 3 Access nightly
-loaded" when the game starts.
-
 
 WHAT YOU NEED
 
-- The Budokai 3 HD PC port by NovaPowers. This nightly was tested with
-  version 1.5.6:
-  https://github.com/novapowers0/DBZ-Budokai-3-HD-Collection/releases/tag/v1.5.6
-  Older 1.5 versions still work, the old way (see HOW THE MOD LOADS).
+- The Budokai 3 HD PC port by NovaPowers. This version was tested with
+  port 1.5.7.2. If you have an older port, even 1.4, the mod offers to
+  update it for you (see UPDATES below).
+  https://github.com/novapowers0/DBZ-Budokai-3-HD-Collection/releases
 - Your own copy of the game, USA version, set up as the port explains.
   Get the game running first, then add this mod. SETUP-GUIDE.txt on the
   mod's GitHub page explains the whole setup in English.
@@ -26,16 +18,75 @@ WHAT YOU NEED
 
 INSTALL
 
-1. Unzip Budokai3Access-1.2.0-nightly.zip into the game folder, the folder
-   with dbz3.exe. It replaces the stable build if you had it there.
+1. Unzip Budokai3Access-1.3.zip into the game folder, the folder with
+   dbz3.exe. It replaces any older Budokai 3 Access there.
 2. Run "Play Budokai 3 Access.exe" from that folder.
 
 If Windows says "Windows protected your PC", choose "More info", then
 "Run anyway". This shows for new programs that are not from a big company.
 
 That's it. Always start the game with "Play Budokai 3 Access.exe". The game
-starts straight away and you should hear "Budokai 3 Access nightly loaded".
+starts straight away and you should hear "Budokai 3 Access loaded".
 (The port's launcher is skipped. See THE PORT'S SETTINGS below.)
+
+
+UPDATES
+
+Every time you start it, "Play Budokai 3 Access.exe" checks the mod's
+GitHub page for two things:
+
+- a newer Budokai 3 Access;
+- a newer game port, but only up to the port version the newest mod was
+  tested with. A port release that breaks something the mod reads does not
+  reach you before the mod has been checked against it. If you update the
+  port yourself to something newer, it is left alone.
+
+If there is something new, a box says what it is (and what's new in the
+mod). Yes updates now, No asks again next time, Cancel skips that version.
+The port download is about 220 MB: you hear a rising tick and the
+percentage every tenth, then "The game port is updated". Your saves,
+settings, mods and the mod's own settings are kept. The port moves its own
+old files aside the first time it starts (folder _respaldo_actualizacion).
+After a mod update the game says "Budokai 3 Access updated to version ...".
+
+Close the game before starting "Play Budokai 3 Access.exe", or the update
+cannot replace the files. With no internet the check gives up in a few
+seconds and the game starts as usual. To turn the check off, use the mod
+settings menu (F11, see MOD SETTINGS).
+
+
+MOD SETTINGS
+
+F11 opens the mod settings menu (controller: hold LB and click the left
+stick). It holds every setting of the mod in one list:
+
+- Fight distance sound: subtle hum, steady tone or off.
+- Dragon Universe guide beep: on or off.
+- Button names: Xbox or PlayStation.
+- Mod sound volume: 10 to 200 percent (you hear a short tone at the new
+  level).
+- Check for updates when starting: on or off.
+
+Up and Down arrows (or the D-pad, or the left stick) choose a setting; Left
+and Right change it, and so do Enter and the A button. F11, Escape or the B
+button closes the menu. While it is open the game does not get your key
+presses or buttons, but it keeps running, so open it in a menu or with the
+game paused, not in the middle of a fight. Each change is saved at once.
+The quick keys still work too: Shift+F6, Shift+F12, Page Up and Page Down.
+
+
+NEW IN 1.3.0 (PORT 1.5.7.2)
+
+- Updates for the mod and the game port, offered when you start the game
+  (see UPDATES). Players on port 1.4 are taken straight to 1.5.7.2.
+- F11: the mod settings menu with every setting in one place.
+- The Dragon Universe guide beep setting is now remembered.
+- The Practice menu says Practice or Training, then Kami's description.
+- The new HUB modes of port 1.5.7 (Dragon Rogue, Dragon Budokai
+  Survivors) are named and described in the HUB. Playing them is not read
+  yet.
+- F9 now belongs to the port (it hides the on-screen display); the mod no
+  longer listens to it.
 
 
 NEW IN 1.2.0 (PORT 1.5.6)
@@ -129,7 +180,7 @@ Known limits in 1.2.0:
   restarted.
 
 
-NEW IN THE NIGHTLY (PORT 1.5)
+NEW IN 1.1 (PORT 1.5)
 
 The port's own new screens are read: as you move, the highlighted row is
 said with its place ("HOST A MATCH, 1 of 5"), rows you can't pick yet say
@@ -569,6 +620,7 @@ F8          In the Skill Shop: how much Zenie you have.
             In a fight: health and ki of both fighters, for example
             "You: health 77 percent, ki 3.0 bars. Opponent: health 100
             percent, ki 3.3 bars."
+F11         Mod settings menu (controller: hold LB, click the left stick).
 F12         Repeat the last thing spoken.
 Shift+F12   PlayStation or Xbox button names.
 Page Up     Mod sounds louder (distance tone, edge, guide beep, meters), 10
@@ -576,7 +628,8 @@ Page Up     Mod sounds louder (distance tone, edge, guide beep, meters), 10
 Page Down   Mod sounds quieter, down to 10 percent.
 
 The game port uses F1 (quick menu), F3 (frame rate), F4 (settings),
-F7 (achievements) and F10 (developer overlay), so the mod stays off those.
+F7 (achievements), F9 (hide the on-screen display) and F10 (developer
+overlay), so the mod stays off those.
 
 
 NOT DONE YET

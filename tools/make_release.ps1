@@ -1,11 +1,11 @@
-# Builds out\release\Budokai3Access-<version>.zip (version from src\access.h) from a finished build (run build.sh first).
+# Builds out\release\Budokai3Access-<version>.zip (version from src\version.h) from a finished build (run build.sh first).
 # The zip unpacks into the game folder, next to dbz3.exe.
 param([string]$Version = "")
 $ErrorActionPreference = "Stop"
 $src = Split-Path $PSScriptRoot
 if (-not $Version) {
-    # MOD_VERSION in src\access.h, without a trailing ".0" (1.0.0 -> 1.0, 1.0.1 stays)
-    $Version = ([regex]::Match((Get-Content -Raw (Join-Path $src "src\access.h")), 'MOD_VERSION "([^"]+)"')).Groups[1].Value -replace '\.0$', ''
+    # MOD_VERSION in src\version.h, without a trailing ".0" (1.0.0 -> 1.0, 1.0.1 stays)
+    $Version = ([regex]::Match((Get-Content -Raw (Join-Path $src "src\version.h")), 'MOD_VERSION "([^"]+)"')).Groups[1].Value -replace '\.0$', ''
 }
 $game = Split-Path $src
 $rel = Join-Path $src "out\release"
