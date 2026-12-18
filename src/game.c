@@ -9,6 +9,7 @@ static void h_fight_msg(PPCContext *c, uint8_t *b) {
 }
 
 void game_init(void) {
+    settings_load();
     fight_init();
     text_init();
     im_init();
@@ -35,6 +36,7 @@ void game_poll(void) {
     im_poll();
     im_dialog_poll();
     ship_poll();
+    board_poll();
     menus_poll();
     fight_poll_all();
     du_poll();
@@ -50,6 +52,13 @@ void game_key(int vk, int shift, int ctrl) {
     if (vk == VK_F11 && ctrl) { tasks_dump(); return; }        /* development */
     if (vk == VK_F11) { settings_toggle(0); return; }
     if (settings_is_open() && vk != VK_F12) return;
+    if (board_on() && (vk == VK_F2 || vk == VK_F5 || (vk == VK_F6 && !shift) || vk == VK_F8)) {
+        if (vk == VK_F2) board_read();
+        else if (vk == VK_F5) board_cycle(shift ? -1 : 1);
+        else if (vk == VK_F6) board_describe();
+        else board_status();
+        return;
+    }
     if (vk == VK_F2) { if (!im_read_all(1)) text_read_all(); }
     else if (vk == VK_F5 && du_in_field()) du_cycle(shift ? -1 : 1);
     else if (vk == VK_F5) { if (!du_menu_read() && !menus_read_current()) text_read_all(); }

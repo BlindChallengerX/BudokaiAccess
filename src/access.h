@@ -130,6 +130,7 @@ int im_row_on(void);
 int im_menu_on(void);
 int im_port_recent(DWORD ms);
 int im_any_text(void);
+int im_screen_text(void);
 int im_tactics_on(void);
 int roster_page(void);
 uint16_t pad_ui_take_edges(void);   /* port-screen buttons pressed since last call */
@@ -141,6 +142,8 @@ int im_b1_dif(void);       /* Hercule difficulty board: chosen row, or -1 */
 int hercule_busy(void);
 int hercule_scene(void);
 int hercule_skip_text(const char *s);   /* the ending's password, drawn in symbols */   /* a Legend of Hercule cut-scene (a hidden fight) is playing */
+int port_native(void);                 /* the game's own Edit Skills is open over the ship or the board */
+void port_native_ask(void);
 int ship_busy(void);
 int port_menu_skipped(void);   /* the port just said it skips the after-match menu (its own mode screen follows) */      /* in Babidi's ship or the Budokai 2 main menu */      /* Babidi's Spaceship (ship.c) */    /* wheel page on screen (0 = first) */   /* Dragon Tactics open: no fight readers */
 const char *im_find(const char *prefix);
@@ -166,12 +169,14 @@ void fight_poll_all(void);
 void fight_describe(void);
 void fight_status(void);
 void fight_toggle_beeps(void);      /* Dragon Universe guide beep on / off */
-void fight_cycle_distance(void);    /* fight distance sound: subtle hum, steady tone, off */
+void fight_cycle_distance(void);    /* fight distance sound: clicks, subtle hum, steady tone, off */
 void fight_tone(int slot, float f0, float f1, float seconds, float gain, float pan);
 /* settings menu: quiet setters, saved */
 void fight_set_beeps(int on);
 const wchar_t *fight_distance_name(void);
 void fight_distance_step(int dir);
+void fight_distance_sample(void);
+void fight_mixdump(int seconds);      /* testing */
 int fight_get_volume(void);
 void fight_volume_set(int dir);
 /* settings.c: F11 menu with every mod toggle */
@@ -195,6 +200,27 @@ void selfcheck_fail(const char *what);
 int selfcheck_failed(void);
 void selfcheck_poll(void);
 int guest_hooks_bad(void);
+
+/* board.c: Dragon World, the Budokai 2 board */
+void board_line(const char *line, int silent);   /* a "dbz3 tablero b2: " line of the port's log */
+void board_leave(void);
+void board_poll(void);
+int board_on(void);                    /* in Dragon World and not in a fight */
+int board_quiet(void);                 /* the board is read from memory: what the port draws there is said already */
+void board_cycle(int dir);
+void board_describe(void);
+void board_status(void);
+void board_read(void);
+const char *board_skill_name(int id);  /* Budokai 2 skill cards by number */
+int board_skill_card(int id, char *out, size_t cap, int notes);
+long ship_progress(const char *key, long def);   /* ship.c: a number from the port's progreso.toml */
+
+/* settings.c: switches of the F11 menu, kept in settings.ini */
+enum { OPT_HEIGHT, OPT_EDGE, OPT_ULT, OPT_HEALTH, OPT_ANNOUNCE, OPT_COMMANDS, OPT_BOARD_STORY, OPT_BOARD_ENEMY, OPT_BOARD_HINTS, OPT_COUNT };
+void settings_load(void);
+int settings_once(const wchar_t *what);   /* 1 the first time ever it is asked, remembered in settings.ini */
+int opt_get(int which);
+static inline int opt_on(int which) { return opt_get(which) != 0; }
 
 /* game modules */
 void game_shutdown(void);

@@ -40,7 +40,8 @@ static void h_get_state(PPCContext *c, uint8_t *b) {
     }
     uint16_t btn = g16(st + 4);
     /* While a port screen is up the player's pad is kept from the game: test presses too. */
-    if (g_inject_on && GetTickCount() < g_inject_until && !im_menu_on()) {
+    if (g_inject_on && GetTickCount() < g_inject_until && !im_menu_on() && !board_on() &&
+        !(im_screen_text() && !im_row_on() && task_running("# MAIN MENU #")) && !im_tactics_on()) {
         btn |= g_inject;
         *(uint16_t *)gptr(st + 4) = _byteswap_ushort(btn);
         if (g_inject_lx) *(uint16_t *)gptr(st + 8) = _byteswap_ushort((uint16_t)g_inject_lx);
@@ -110,7 +111,7 @@ static uint32_t h_ui_state(void *self, uint32_t user, void *state) {
     if (user == 0 && state && r == 0) {
         static uint16_t prev;
         uint16_t b = _byteswap_ushort(*(uint16_t *)((uint8_t *)state + 4));
-        g_pad_raw = b;
+        g_pad_raw = b | (GetTickCount() < g_inject_until ? g_inject : 0);
         g_pad_raw_ly = (int16_t)_byteswap_ushort(*(uint16_t *)((uint8_t *)state + 10));
         g_pad_raw_tick = GetTickCount();
         /* the left stick counts as the D-pad (port screens treat it so) */
@@ -125,9 +126,11 @@ static uint32_t h_ui_state(void *self, uint32_t user, void *state) {
     /* The game's own pad read comes through here too (port 1.5.7), so blanking it here keeps
      * both the game and the port's screens away from the mod's settings menu. */
     if (user == 0 && state && r == 0 && settings_blocking()) memset((uint8_t *)state + 4, 0, 12);
-    if (user == 0 && state && g_inject && GetTickCount() < g_inject_until) {
+    if (user == 0 && state && (g_inject || g_inject_lt || g_inject_rt) && GetTickCount() < g_inject_until && !settings_blocking()) {
         if (r != 0) { memset(state, 0, 16); r = 0; }    /* testing with no pad plugged in */
         *(uint16_t *)((uint8_t *)state + 4) |= _byteswap_ushort(g_inject);
+        if (g_inject_lt) ((uint8_t *)state)[6] = g_inject_lt;
+        if (g_inject_rt) ((uint8_t *)state)[7] = g_inject_rt;
     }
     InterlockedDecrement(&g_inflight);
     return r;

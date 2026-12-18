@@ -1,4 +1,4 @@
-Budokai 3 Access 1.3.0
+Budokai 3 Access 1.3.0 (nightly)
 
 A screen reader mod for Dragon Ball Z Budokai 3 on PC. It speaks through
 your screen reader (NVDA, JAWS and others), or the Windows voice if none is
@@ -41,6 +41,9 @@ GitHub page for two things:
   reach you before the mod has been checked against it. If you update the
   port yourself to something newer, it is left alone.
 
+This is a nightly build: it is offered the newest nightly builds. Each
+stable release is offered too, so you never end up behind it.
+
 If there is something new, a box says what it is (and what's new in the
 mod). Yes updates now, No asks again next time, Cancel skips that version.
 The port download is about 220 MB: you hear a rising tick and the
@@ -60,8 +63,18 @@ MOD SETTINGS
 F11 opens the mod settings menu (controller: hold LB and click the left
 stick). It holds every setting of the mod in one list:
 
-- Fight distance sound: subtle hum, steady tone or off.
+- Fight distance sound: clicks, subtle hum, steady tone or off. Two clicks
+  play as a sample when you pick clicks.
+- Opponent height in the distance sound: on or off.
+- Ring edge knock: on or off.
+- Ultimate meter tone: on or off.
+- Health warnings: on or off.
+- Fight announcements (Ready, Fight, K O, first attack...): on or off.
+- Dragon Rush, Fusion and Potara calls: on or off.
 - Dragon Universe guide beep: on or off.
+- Dragon World story text: every line, only lines without a voice, or off.
+- Dragon World enemy moves: on or off.
+- Dragon World button hints: on or off.
 - Button names: Xbox or PlayStation.
 - Mod sound volume: 10 to 200 percent (you hear a short tone at the new
   level).
@@ -79,12 +92,30 @@ NEW IN 1.3.0 (PORT 1.5.7.2)
 
 - Updates for the mod and the game port, offered when you start the game
   (see UPDATES). Players on port 1.4 are taken straight to 1.5.7.2.
-- F11: the mod settings menu with every setting in one place.
+- Dragon World, Budokai 2's story board (HUB > Gateway > Budokai 2), is
+  read and can be played from start to finish. See DRAGON WORLD below.
+- The fight distance sound is now clicks: faster the closer the opponent
+  is. The hum and the steady tone are still there in the settings.
+- F11: the mod settings menu with every setting in one place, and a switch
+  for every sound and announcement of the mod.
+- Edit Skills, Skill List: each skill by name, its slots, "not owned" for
+  the ones you don't have, and its place in the list.
 - The Dragon Universe guide beep setting is now remembered.
 - The Practice menu says Practice or Training, then Kami's description.
-- The new HUB modes of port 1.5.7 (Dragon Rogue, Dragon Budokai
-  Survivors) are named and described in the HUB. Playing them is not read
-  yet.
+- Dragon Rogue (HUB, page 2): the challenge list with rules, records and
+  prizes, the fighter, the daily challenge, the help pages and the end of
+  each run are read. The fights are normal fights.
+- Dragon Budokai Survivors (HUB, page 2): the title, shop, collection,
+  achievements, options, how to play, fighter and stage choice, and the
+  result are read. On a level up each card is said whole: name, rarity,
+  level and what it does. Health is said when it falls below half and below
+  a quarter. There are no sounds yet for the enemies, gems and attacks on
+  the field.
+- The button hints on all the port's screens now name the button:
+  "A: Retry", "B: Quit", "View button: Next tab".
+- Labels and their numbers are said together ("Health 100"), and a loading
+  count is said at each quarter instead of at every step.
+- Closing a port screen back to the main menu says the row you are on.
 - F9 now belongs to the port (it hides the on-screen display); the mod no
   longer listens to it.
 
@@ -97,7 +128,7 @@ NEW IN 1.2.0 (PORT 1.5.6)
   turns the port's "Code plugins" setting on. See HOW THE MOD LOADS.
 - Dragon Tactics (HUB, page 2): its menu, Options ("Prep timer: Off, 1 of
   5"; left and right say the new value) and How to play are read. The board
-  itself is not read yet, so it can't be played by ear. The fight sounds
+  itself is not read yet. The fight sounds
   and fight messages stay quiet while Dragon Tactics is open (it runs a
   hidden fight behind its board).
 - Online's new screen: "1 VS 1" or "TAG TEAM 2 VS 2", then Create a room,
@@ -136,7 +167,6 @@ NEW IN 1.2.0 (PORT 1.5.6)
   which is read too (Dragon World, Duel, World Tournament, Practice, Edit
   Skills, Options, Babidi's Spaceship). The ship's Babidi speech bubbles
   and the prize cards' text are pictures and are not read.
-- The Dragon World board itself (Budokai 2's board game) is not read yet.
 
 - Legend of Hercule (HUB, needs your Budokai 1 disc in the port's
   ps2_games folder) is read from start to end: the title ("Press START"),
@@ -218,9 +248,8 @@ Known limits:
   players have the same program files and the mod's old loader is one of
   them. From 1.5.6 the mod leaves the port's files alone, so this should
   be solved, but it is not tested yet (needs two PCs).
-- The Budokai 2 board and the Infinite World map open and their menus
-  read, but the board itself is not read yet, so they can't be played by
-  ear.
+- The Infinite World map opens and its menus read, but the map itself is
+  not read yet.
 - With the USA Budokai 2 disc the port can't load the ship's
   and the Budokai 2 board's graphics (it looks for DATA_UK.AFS, the USA
   disc has DATA_US.AFS). Workaround: extract the disc's files (7-Zip
@@ -491,16 +520,18 @@ so they are right for any controller, custom layout or the keyboard.
 
 DISTANCE SOUND
 
-During a fight a quiet hum tells you how far away the opponent is. The
-closer they are, the higher and a little louder it gets: a low murmur when
-far apart, a soft mid hum when you are touching. It comes from the
-opponent's side of the screen. When the opponent is above you a soft chirp
-slides up every so often; when below, it slides down. The sound starts at
-"Fight!", stops when the round ends, and is quiet while the game is paused.
+During a fight soft clicks tell you how far away the opponent is: about two
+a second from across the stage, up to twelve a second when you are touching.
+They come from the opponent's side of the screen. When the opponent is above
+you the clicks are higher, when below, lower. They start at "Fight!", stop
+when the round ends, and are quiet while the game is paused.
 
-Shift+F6 in a fight (or in any menu) switches between three settings, and
-the mod remembers your choice:
-- Subtle hum (the default, described above).
+Shift+F6 in a fight (or in any menu) switches between four settings, and the
+mod remembers your choice:
+- Clicks (the default, described above).
+- Subtle hum: a low murmur when far apart, a soft mid hum when touching. A
+  soft chirp slides up every so often when the opponent is above you, and
+  down when below.
 - Steady tone, the louder one from earlier versions (as in Tekken 3
   Access): high when touching, two octaves lower when far, reedy when the
   opponent is on your left and smooth on your right.
@@ -599,6 +630,52 @@ On the controller: clicking the right stick (R3) does F5 everywhere (with
 LB held, Shift+F5), and clicking the left stick (L3) does F6.
 
 
+DRAGON WORLD (THE BUDOKAI 2 STORY BOARD)
+
+HUB, Gateway, Budokai 2, Dragon World. It needs your own Budokai 2 disc.
+You and your allies move from space to space around the map, fight whoever
+you meet, and look for Dragon Balls, items and skills.
+
+When a stage starts you hear its name and goal, for example "Stage 1, Saiyan
+saga. Goal: Get the Dragon Balls before Nappa!". After the opening scene
+you pick your allies. The story lines are said with who speaks.
+
+Your turn: "Turn 1. Goku, 3 health bars, 2 moves, space 5". A turn has two
+steps:
+1. Pick a fighter: D-pad, then A. With only one fighter you can go straight
+   on.
+2. Pick where to go: each way on the D-pad leads to a space, and the mod
+   says which and what is there, for example "up right, space 7: Raditz,
+   enemy, 3 health bars". A goes there. X searches the space you are on,
+   which uses a move. B goes back to step 1.
+
+Going to an enemy's space starts a fight: "Battle! Goku versus Raditz.
+Defeat the enemy!", with the fight's special rule if it has one. Press A.
+An enemy on the same space as you can be attacked with A.
+
+Items you pick up, skills you win, health bars gained and lost, fighters who
+appear or are out, and the enemies' moves are said as they happen. Things
+that are still hidden are not given away, the screen doesn't show them
+either: search with X.
+
+F5          Goes through everything you can head for (Dragon Balls, items,
+            enemies, allies), nearest first, with the number of steps and
+            the first direction. Shift+F5 goes back.
+F6          Where you are and every way on from here.
+F8          Turn, goal, Dragon Balls and every fighter.
+F2          The window that is open.
+
+On the controller: click the right stick (R3) for F5, LB and R3 for
+Shift+F5, and click the left stick (L3) for F6.
+
+Y or Start  Pause menu: Exit, Restart Dragon World.
+RB          Edit Skills, the game's own screen. Y leaves it.
+RT          Status of every fighter. RT again closes it.
+
+Shenron's wishes and the prize cards are read as you move. The F11 menu has
+three settings for this board: story text, enemy moves and button hints.
+
+
 SOUND DELAY
 
 The port keeps a small queue of game sound. "Play Budokai 3 Access.exe" sets it
@@ -615,7 +692,7 @@ F2          Read all text on screen again.
 F5          Read the highlighted menu item (where the mod knows the menu).
 F6          Distance to the opponent in words, for example
             "mid range, to your right, 27 units, above you".
-Shift+F6    Distance sound: subtle hum, steady tone or off.
+Shift+F6    Distance sound: clicks, subtle hum, steady tone or off.
 F8          In the Skill Shop: how much Zenie you have.
             In a fight: health and ki of both fighters, for example
             "You: health 77 percent, ki 3.0 bars. Opponent: health 100

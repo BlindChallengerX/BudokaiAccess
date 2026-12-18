@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <ctype.h>
 #include "MinHook.h"
 
 typedef struct { float x, y; } ImVec2;
@@ -91,12 +92,37 @@ typedef struct { float x, y; } ImgAt;
 static ImgAt g_img_build[IMG_MAX], g_img_done[IMG_MAX];
 static int g_nimg_build, g_nimg_done;
 static void *g_addimage_target;
+
+/* The port draws a pad button as a piece of the game's button sheet, with its label to the right
+ * (game_style.cpp, Glyph): the ratio of the piece's left and right edges tells which button. */
+typedef struct { float x0, x1, y, h; int id; } BtnAt;
+#define BTN_MAX 32
+static BtnAt g_btn_build[BTN_MAX], g_btn_done[BTN_MAX], g_btn[BTN_MAX];
+static int g_nbtn_build, g_nbtn_done, g_nbtn;
+static const struct { const char *name; float l, r, t, b; } k_btn_src[] = {
+    { "LB", 4, 56, 2, 46 }, { "LT", 74, 108, 2, 46 }, { "RB", 126, 178, 2, 46 }, { "RT", 194, 233, 2, 46 },
+    { "Y", 249, 284, 2, 46 }, { "B", 297, 332, 2, 46 }, { "A", 346, 381, 2, 46 }, { "X", 393, 428, 2, 46 },
+    { "View button", 76, 127, 1, 46 }, { "Start", 10, 47, 4, 32 },
+};
+static int btn_of(const ImVec2 *a, const ImVec2 *b, const ImVec2 *ua, const ImVec2 *ub) {
+    if (!ua || !ub || ub->x <= 0 || ub->y <= 0 || b->y <= a->y) return -1;
+    float rx = ua->x / ub->x, ry = ua->y / ub->y, shape = (b->x - a->x) / (b->y - a->y);
+    for (int i = 0; i < (int)(sizeof k_btn_src / sizeof k_btn_src[0]); i++)
+        if (fabsf(rx - k_btn_src[i].l / k_btn_src[i].r) < 0.002f && fabsf(ry - k_btn_src[i].t / k_btn_src[i].b) < 0.002f &&
+            fabsf(shape - (k_btn_src[i].r - k_btn_src[i].l) / (k_btn_src[i].b - k_btn_src[i].t)) < 0.05f) return i;
+    return -1;
+}
 static void (__cdecl *o_addimage)(void *, void *, const ImVec2 *, const ImVec2 *, const ImVec2 *, const ImVec2 *, uint32_t);
 static void __cdecl h_addimage(void *self, void *tex, const ImVec2 *a, const ImVec2 *b, const ImVec2 *ua, const ImVec2 *ub, uint32_t col) {
     InterlockedIncrement(&g_inflight);
     if (a && b && g_nimg_build < IMG_MAX) {
         ImgAt *m = &g_img_build[g_nimg_build++];
         m->x = (a->x + b->x) * 0.5f; m->y = (a->y + b->y) * 0.5f;
+    }
+    int id = a && b && g_nbtn_build < BTN_MAX ? btn_of(a, b, ua, ub) : -1;
+    if (id >= 0) {
+        BtnAt *g = &g_btn_build[g_nbtn_build++];
+        g->x0 = a->x; g->x1 = b->x; g->y = (a->y + b->y) * 0.5f; g->h = b->y - a->y; g->id = id;
     }
     o_addimage(self, tex, a, b, ua, ub, col);
     InterlockedDecrement(&g_inflight);
@@ -135,6 +161,9 @@ static void __cdecl h_newframe(void) {
     memcpy(g_img_done, g_img_build, sizeof(ImgAt) * (size_t)g_nimg_build);
     g_nimg_done = g_nimg_build;
     g_nimg_build = 0;
+    memcpy(g_btn_done, g_btn_build, sizeof(BtnAt) * (size_t)g_nbtn_build);
+    g_nbtn_done = g_nbtn_build;
+    g_nbtn_build = 0;
     InterlockedIncrement(&g_frame_no);
     LeaveCriticalSection(&g_lock);
     g_nbuild = 0;
@@ -153,6 +182,8 @@ int im_frame(ImText *out, int max, LONG *frame_no) {
     memcpy(out, g_done, sizeof(ImText) * (size_t)n);
     memcpy(g_hl, g_hl_done, sizeof g_hl);
     g_nhl = g_nhl_done;
+    memcpy(g_btn, g_btn_done, sizeof g_btn);
+    g_nbtn = g_nbtn_done;
     if (frame_no) *frame_no = g_frame_no;
     LeaveCriticalSection(&g_lock);
     return n;
@@ -215,7 +246,7 @@ void im_dump(void) {
  * spoken together, so a box whose last line stays (the HUB's "Rank: ...")
  * only says what changed. A spot on screen whose text keeps changing (a
  * timer, a counter) goes quiet for a while. */
-typedef struct { const char *s; void *list; float x, y, size; int para; int kind; int off; int stripe, wait; } Line;
+typedef struct { const char *s; void *list; float x, y, size; int para; int kind; int off; int stripe, wait; char btn[32]; } Line;
 
 /* Menu rows of the port's screens are drawn by its style::MenuText in fixed
  * colours (top half of the letters): the highlighted row, an ordinary row, a
@@ -233,13 +264,29 @@ static int kind_of(uint32_t col) {
     return K_TEXT;
 }
 
+/* "A", or "LB RB" for two in a row: the buttons drawn right before a label, "" if none */
+static void buttons_before(float x, float y, float size, char *out, size_t cap) {
+    out[0] = 0;
+    float edge = x, mid = y + size * 0.5f;
+    for (int step = 0; step < 3; step++) {
+        int hit = -1;
+        for (int i = 0; i < g_nbtn && hit < 0; i++)
+            if (fabsf(g_btn[i].y - mid) < g_btn[i].h * 0.35f && g_btn[i].x1 <= edge + 3 && edge - g_btn[i].x1 < g_btn[i].h * 0.45f) hit = i;
+        if (hit < 0) return;
+        char t[64];
+        snprintf(t, sizeof t, "%s%s%s", k_btn_src[g_btn[hit].id].name, out[0] ? " " : "", out);
+        snprintf(out, cap, "%.*s", (int)cap - 1, t);
+        edge = g_btn[hit].x0;
+    }
+}
+
 static DWORD g_sel_seen;           /* when a highlighted row was last on screen */
 static int build_lines(ImText *f, int n, Line *l, int maxl) {
     int nl = 0;
     /* each text once, with the strongest row colour any of its draws had */
     for (int i = 0; i < n && nl < maxl; i++) {
         ImText *t = &f[i];
-        if (!strcmp(t->s, "Debug")) continue;          /* ImGui's implicit window */
+        if (!strcmp(t->s, "Debug") || !strcmp(t->s, "BETA") || !strcmp(t->s, "?")) continue;          /* ImGui's implicit window; a tag */
         int kind = kind_of(t->col), dup = 0, stripes = 0, inside = 0, row_high = 0;
         for (int i2 = 0; i2 < g_nhl; i2++)                         /* the highlight stripe */
             if (g_hl[i2].list == t->list) {
@@ -266,8 +313,21 @@ static int build_lines(ImText *f, int n, Line *l, int maxl) {
         if (dup) continue;
         l[nl].s = t->s; l[nl].list = t->list; l[nl].x = t->x; l[nl].y = t->y; l[nl].size = t->size; l[nl].kind = kind; l[nl].off = off;
         l[nl].stripe = inside; l[nl].wait = 0;
+        buttons_before(t->x, t->y, t->size, l[nl].btn, sizeof l[nl].btn);
         nl++;
     }
+    /* a button drawn as a letter in a circle (Survivors' "X  Reroll 25") belongs to the label on its right */
+    for (int k = 0; k < nl; k++) {
+        if (strlen(l[k].s) > 2 || !isupper((unsigned char)l[k].s[0]) || !strstr(" A B X Y LB RB LT RT LS RS ", l[k].s) || l[k].kind == K_ROW_SEL) continue;
+        for (int j = 0; j < nl; j++)
+            if (l[j].list == l[k].list && !l[j].btn[0] && strlen(l[j].s) > 2 && l[j].x > l[k].x && l[j].x - l[k].x < l[k].size * 4 &&
+                fabsf(l[j].y + l[j].size * 0.5f - l[k].y - l[k].size * 0.5f) < l[k].size * 0.5f) {
+                snprintf(l[j].btn, sizeof l[j].btn, "%s", !strcmp(l[k].s, "LS") ? "Left stick" : !strcmp(l[k].s, "RS") ? "Right stick" : l[k].s);
+                l[k].s = "";
+                break;
+            }
+    }
+    { int m = 0; for (int k = 0; k < nl; k++) if (l[k].s[0]) { if (m != k) l[m] = l[k]; m++; } nl = m; }
     /* A row highlighted by its colour alone, or any row just after a screen opens, must
      * stay so for a moment: screens open with rows flashing highlighted (Laboratory). */
     {
@@ -300,13 +360,20 @@ static int build_lines(ImText *f, int n, Line *l, int maxl) {
         for (int j = 0; j < nl && !list; j++) list = (l[j].kind == K_ROW_SEL || l[j].wait) && l[j].list == l[k].list && l[j].size == l[k].size;
         if (!list) l[k].kind = K_TEXT;
     }
-    /* paragraphs: text lines that continue one another; menu rows stand alone */
+    /* paragraphs: text lines that continue one another (left edges or middles line up), and a
+     * value to the right of its label ("Health ... 100"); menu rows stand alone */
     int para = -1;
     for (int k = 0; k < nl; k++) {
         Line *last = k ? &l[k - 1] : NULL;
         float gap = last ? l[k].y - last->y : 0;
         int joins = last && last->kind == K_TEXT && l[k].kind == K_TEXT && last->list == l[k].list &&
                     last->size == l[k].size && l[k].size > 0 && gap > l[k].size * 0.5f && gap < l[k].size * 1.9f;
+        if (joins) {
+            float left = fabsf(l[k].x - last->x), mid = fabsf(l[k].x - last->x + ((float)strlen(l[k].s) - (float)strlen(last->s)) * l[k].size * 0.25f);
+            joins = left < l[k].size * 1.5f || mid < l[k].size * 3;
+        } else joins = last && last->kind == K_TEXT && l[k].kind == K_TEXT && last->list == l[k].list && l[k].size > 0 &&
+                       fabsf(gap) < l[k].size * 0.35f && l[k].x > last->x && strlen(l[k].s) <= 24;
+        if (l[k].btn[0] || (last && last->btn[0])) joins = 0;
         if (!joins) para++;
         l[k].para = para;
     }
@@ -412,7 +479,7 @@ static int is_row_label(const char *text) {
 }
 
 #define IV 96
-typedef struct { char s[IM_TEXT]; DWORD first, last; int spoken; int slot; int para; int kind; } IVis;
+typedef struct { char s[IM_TEXT]; DWORD first, last; int spoken; int slot; int para; int kind; char btn[32]; } IVis;
 static IVis g_iv[IV];
 /* Spots on screen (rounded height): how many new texts lately, quiet until. */
 typedef struct { int key; int count; DWORD since, quiet_until; } Slot;
@@ -443,8 +510,9 @@ void im_mute(int on) { g_im_mute = on; }
  * screens are gone (the HUB's row descriptions are back, or no port text for 20 s:
  * it shows a black screen for a few seconds between loading and its menu). */
 static int g_tactics;
+static int g_surv;                 /* Dragon Budokai Survivors is open: it hides a fight behind it too */
 static DWORD g_any_text_at;
-int im_tactics_on(void) { return g_ready && g_tactics; }
+int im_tactics_on(void) { return g_ready && (g_tactics || g_surv); }
 static void tactics_track(const Line *l, int nl, DWORD now) {
     int title = 0;
     for (int k = 0; k < nl; k++)
@@ -452,6 +520,54 @@ static void tactics_track(const Line *l, int nl, DWORD now) {
     if (nl) g_any_text_at = now;
     if (title && !g_tactics) { g_tactics = 1; log_line("imgui: Dragon Tactics open"); }
     else if (g_tactics && (now - g_row_seen < 100 || now - g_any_text_at > 20000)) { g_tactics = 0; log_line("imgui: Dragon Tactics closed"); }
+}
+
+/* ---------- Dragon Budokai Survivors ----------
+ * In a run the port redraws a clock, a health number, kills and a streak all the time: those stay
+ * quiet (the port itself announces each minute). Health is said once it falls below half and a quarter.
+ * On a level up the card under the cursor is read whole, the others when the cursor gets there. */
+static int surv_hud, surv_cards;
+static int surv_clock(const char *s) {
+    return strlen(s) == 5 && isdigit((unsigned char)s[0]) && isdigit((unsigned char)s[1]) && s[2] == ':' && isdigit((unsigned char)s[3]) && isdigit((unsigned char)s[4]);
+}
+static void surv_track(const ImText *f, int n, DWORD now) {
+    static int low;
+    int hp = 0, max = 0, bar = 0, clock = -1, title = 0, cards = 0;
+    for (int i = 0; i < n; i++) {
+        int a, b, end = 0;
+        if (!strcmp(f[i].s, "HP")) bar = 1;
+        else if (surv_clock(f[i].s)) clock = atoi(f[i].s) * 60 + atoi(f[i].s + 3);
+        else if (sscanf(f[i].s, "%d / %d%n", &a, &b, &end) == 2 && !f[i].s[end] && !max) { hp = a; max = b; }
+        else if (!strcmp(f[i].s, "BUDOKAI SURVIVORS")) title = 1;
+        else if (!strncmp(f[i].s, "Level up!", 9)) cards = 1;
+    }
+    surv_hud = bar && clock >= 0 && max > 0;
+    surv_cards = surv_hud && cards;
+    if ((title || surv_hud) && !g_surv) { g_surv = 1; log_line("imgui: Survivors open"); }
+    else if (g_surv && !title && now - g_row_seen < 100) { g_surv = 0; log_line("imgui: Survivors closed"); }
+    if (!surv_hud) { low = 0; return; }
+    int is = hp * 4 <= max ? 2 : hp * 2 <= max ? 1 : 0;
+    if (is > low && opt_on(OPT_HEALTH)) speakf(0, is == 2 ? "Health low, %d" : "Health below half, %d", hp);
+    if (is != low && (is > low || hp * 8 > max * (low == 2 ? 3 : 5))) low = is;
+}
+/* the card under the cursor: everything drawn in its column, once each, in the order drawn */
+static void surv_card(const ImText *f, int n, const Line *name, char *out, size_t cap) {
+    float mid = name->x + (float)strlen(name->s) * name->size * 0.25f;
+    size_t len = (size_t)snprintf(out, cap, "%s", name->s);
+    for (int i = 0; i < n && len + 1 < cap; i++) {
+        float dy = f[i].y - name->y;
+        if (f[i].x < mid - name->size * 7 || f[i].x > mid + name->size * 6.5f || dy < -name->size * 2.5f || dy > name->size * 7.5f) continue;
+        if (strstr(out, f[i].s)) continue;
+        int wrap = out[len - 1] != '.' && f[i].s[0] >= 'a' && f[i].s[0] <= 'z';      /* the next line of a description */
+        len += (size_t)snprintf(out + len, cap - len, "%s%s", wrap ? " " : out[len - 1] == '.' ? " " : ", ", f[i].s);
+    }
+}
+static int surv_quiet_line(const Line *l) {
+    if (surv_cards) return !l->btn[0];                       /* the buttons are said, the cards by surv_card */
+    if (!surv_hud) return 0;
+    if (!strcmp(l->s, "HP") || !strcmp(l->s, "Defeated") || !strncmp(l->s, "Streak", 6)) return 1;
+    for (const char *c = l->s; *c; c++) if (isalpha((unsigned char)*c)) return 0;
+    return 1;
 }
 
 /* Safety net: a highlighted row said more than 3 times in 2 seconds goes quiet for 10 seconds
@@ -471,6 +587,26 @@ static int row_flood(const char *s, DWORD now) {
 }
 const char *im_row(void) { return g_last_row; }
 
+/* "Preparing fighters and enemies  12 / 53": said at the start and then each quarter of the way. */
+static int progress_quiet(const char *s) {
+    static char what[64];
+    static int last = -1;
+    static DWORD at;                 /* only while it is counting: the same line on a later screen is said */
+    const char *p = strrchr(s, '/');
+    if (!p || p == s) return 0;
+    const char *d = p - (p[-1] == ' '), *end = d;
+    while (d > s && d[-1] >= '0' && d[-1] <= '9') d--;
+    int n = atoi(d), m = atoi(p + 1), len = (int)(d - s);
+    if (d == end || m < 20 || len < 8 || len >= (int)sizeof what) return 0;
+    int q = n * 4 / m;
+    int counting = GetTickCount() - at < 3000;
+    at = GetTickCount();
+    if (counting && !strncmp(what, s, (size_t)len) && !what[len] && q == last) return 1;
+    snprintf(what, sizeof what, "%.*s", len, s);
+    last = q;
+    return 0;
+}
+
 static int slot_of(const Line *p) {
     int key = (int)(p->y / 8) * 64 + (int)p->size;
     DWORD now = GetTickCount();
@@ -486,6 +622,13 @@ static int slot_of(const Line *p) {
 int im_any_text(void) {
     DWORD now = GetTickCount();
     for (int i = 0; i < IV; i++) if (g_iv[i].s[0] && now - g_iv[i].last < 300) return 1;
+    return 0;
+}
+
+/* The same, apart from the name of the HUB row, which is part of the main menu. */
+int im_screen_text(void) {
+    DWORD now = GetTickCount();
+    for (int i = 0; i < IV; i++) if (g_iv[i].s[0] && now - g_iv[i].last < 300 && strcmp(g_iv[i].s, "HUB")) return 1;
     return 0;
 }
 
@@ -554,9 +697,28 @@ void im_poll(void) {
         const char *desc_row = NULL;
         for (int k = 0; k < nl; k++) if (row_name(l[k].s)) { g_row_seen = now; desc_row = row_name(l[k].s); }
         tactics_track(l, nl, now);
+        surv_track(f, n, now);
         /* Highlighted rows (a screen can have more than one: Tag Team's team slot and form
          * picker): say each one that changes, with its place among the rows of its list. */
         int said = 0;
+        /* Dragon Budokai Survivors' title: its side panel is read the first time, after that just the row */
+        static DWORD surv_seen, surv_quiet;
+        for (int k = 0; k < nl; k++)
+            if (!strcmp(l[k].s, "BUDOKAI SURVIVORS")) {
+                if (surv_seen && now - surv_seen > 400) {
+                    surv_quiet = now;
+                    for (int i = 0; i < NSEL; i++) g_sels[i].s[0] = 0;
+                }
+                surv_seen = now;
+                for (int j = 0; j < nl; j++) {       /* a row has other rows right above or below it */
+                    int rows = 0;
+                    for (int i = 0; i < nl; i++)
+                        rows += i != j && l[i].kind == K_ROW && !l[i].wait && l[i].size == l[j].size &&
+                                fabsf(l[i].x - l[j].x + ((float)strlen(l[i].s) - (float)strlen(l[j].s)) * l[j].size * 0.25f) < l[j].size * 2;
+                    if ((l[j].kind == K_ROW_SEL || l[j].wait) && !rows) { l[j].kind = K_TEXT; l[j].wait = 0; }
+                }
+                break;
+            }
         static int fresh[IM_MAX];                 /* highlighted rows new in this frame */
         for (int k = 0; k < nl; k++) {
             fresh[k] = 0;
@@ -633,14 +795,19 @@ void im_poll(void) {
             }
             char *dash = strstr(say, "- - -");             /* ONLINE's empty room code */
             if (dash) snprintf(dash, sizeof say - (size_t)(dash - say), "empty");
-            if (g_im_mute || hercule_skip_text(say)) continue;
+            if (g_im_mute || board_quiet() || hercule_skip_text(say) || (surv_hud && !strncmp(say, "Streak", 6))) continue;
             const char *off = l[k].off ? ", unavailable" : "";
+            if (strspn(say, "0123456789") == strlen(say)) others = 0;     /* a highlighted total, not a row */
             /* ONLINE's progress list: "1 HOST OR JOIN" ... "4 FIGHT" */
             int step = say[0] >= '1' && say[0] <= '9' && say[1] == ' ' && say[0] - '0' == pos + 1;
             for (int j = 0; j < nl && step; j++)          /* every row numbered (1.5.6's "1 VS 1" is not a step) */
                 if ((l[j].kind == K_ROW || l[j].kind == K_ROW_OFF) && l[j].list == l[k].list && l[j].size == l[k].size)
                     step = l[j].s[0] >= '1' && l[j].s[0] <= '9' && l[j].s[1] == ' ';
-            if (others && step) speakf(!said, "Step %d of %d, %s", pos + 1, nrows, say + 2);
+            if (surv_cards && strncmp(say, "Level up!", 9)) {
+                char card[IM_TEXT * 4];
+                surv_card(f, n, &l[k], card, sizeof card);
+                speakf(!said, "%s", card);
+            } else if (others && step) speakf(!said, "Step %d of %d, %s", pos + 1, nrows, say + 2);
             else if (others) speakf(!said, "%s%s, %d of %d", say, off, pos + 1, nrows);   /* the first change cuts off older speech */
             else speakf(!said, "%s%s", say, off);
             said++;
@@ -658,7 +825,8 @@ void im_poll(void) {
             IVis *v = &g_iv[freei];
             snprintf(v->s, sizeof v->s, "%.*s", IM_TEXT - 1, l[k].s);
             v->first = v->last = now; v->slot = slot_of(&l[k]); v->para = l[k].para; v->kind = l[k].kind;
-            v->spoken = v->kind != K_TEXT || is_row_label(v->s);   /* rows: only the highlighted one is read, above */
+            snprintf(v->btn, sizeof v->btn, "%s", l[k].btn);
+            v->spoken = v->kind != K_TEXT || is_row_label(v->s) || (surv_quiet && now - surv_quiet < 500) || surv_quiet_line(&l[k]);   /* rows: only the highlighted one is read, above */
         }
     }
     /* Lines ready to speak, in screen order (paragraph number), joined per paragraph. */
@@ -669,6 +837,7 @@ void im_poll(void) {
         if (now - v->last > 400) { v->s[0] = 0; continue; }
         if (v->spoken || now - v->first < 120) continue;
         v->spoken = 1;
+        if (progress_quiet(v->s)) continue;
         Slot *sl = &g_slots[v->slot];
         if (now - sl->since > 3000) { sl->since = now; sl->count = 0; }
         if (++sl->count > 4) sl->quiet_until = now + 5000;
@@ -682,7 +851,11 @@ void im_poll(void) {
         int para = g_iv[ready[a]].para;
         buf[0] = 0;
         for (; a < nr && g_iv[ready[a]].para == para; a++) {
-            if (tail_quiet(g_iv[ready[a]].s) || hercule_skip_text(g_iv[ready[a]].s)) continue;
+            if (board_quiet() || tail_quiet(g_iv[ready[a]].s) || hercule_skip_text(g_iv[ready[a]].s)) continue;
+            if (g_iv[ready[a]].btn[0]) {                  /* "A: Retry" */
+                snprintf(buf, sizeof buf, "%s: %s", g_iv[ready[a]].btn, g_iv[ready[a]].s);
+                continue;
+            }
             if (buf[0] && strlen(buf) + 1 < sizeof buf) strcat(buf, " ");
             strncat(buf, g_iv[ready[a]].s, sizeof buf - strlen(buf) - 1);
         }
@@ -697,6 +870,10 @@ int im_read_all(int interrupt) {
     for (int i = 0; i < IV; i++) if (g_iv[i].s[0] && now - g_iv[i].last < 400) idx[n++] = i;
     for (int a = 1; a < n; a++)
         for (int b = a; b > 0 && g_iv[idx[b]].para < g_iv[idx[b - 1]].para; b--) { int t = idx[b]; idx[b] = idx[b - 1]; idx[b - 1] = t; }
-    for (int a = 0; a < n; a++) speak_utf8(g_iv[idx[a]].s, interrupt && !a);
+    for (int a = 0; a < n; a++) {
+        char t[IM_TEXT + 40];
+        snprintf(t, sizeof t, "%s%s%s", g_iv[idx[a]].btn, g_iv[idx[a]].btn[0] ? ": " : "", g_iv[idx[a]].s);
+        speak_utf8(t, interrupt && !a);
+    }
     return n;
 }

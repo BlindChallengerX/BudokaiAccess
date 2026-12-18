@@ -32,7 +32,7 @@ static long prog_int(const char *key, long def);
 static int g_silent;
 static void say(int interrupt, const char *fmt, ...) {
     if (g_silent) return;
-    char buf[512];
+    char buf[1200];
     va_list ap; va_start(ap, fmt); vsnprintf(buf, sizeof buf, fmt, ap); va_end(ap);
     speak_utf8(buf, interrupt);
 }
@@ -104,6 +104,9 @@ static long prog_int(const char *key, long def) {
     fclose(f);
     return v;
 }
+
+static int g_native;
+long ship_progress(const char *key, long def) { return prog_int(key, def); }
 
 static void build_ring(void) {
     unsigned long lo = (unsigned long)prog_int("nave_pers_lo", 0x1C0002D1), hi = (unsigned long)prog_int("nave_pers_hi", 0);
@@ -200,8 +203,10 @@ static const char *after(const char *line, const char *key) {
 }
 
 static void handle(const char *line) {
+    if (strstr(line, "Edit Skills nativo pedido")) { g_native = 1; return; }
     const char *p;
     /* Budokai 2 main menu */
+    if (strstr(line, "dbz3 misiones: ") && strstr(line, "menu principal B2")) board_leave();
     if (strstr(line, "dbz3 misiones: salida de la nave al menu principal B2")) g_b2cursor = 6;
     if (strstr(line, "dbz3 misiones: nave paso") && strstr(line, ": menu principal B2")) {
         g_b2menu = 1; g_active = 0; g_scr = S_NONE; g_enter_at = GetTickCount();
@@ -309,7 +314,10 @@ static void handle(const char *line) {
     if ((p = after(line, "dbz3 nave: barra de la nave: "))) { say(0, "Ship bar: %d Kili", atoi(p)); return; }
     if ((p = after(line, "dbz3 nave: premio: "))) {   /* "NAME (ID i, k Kili, maximo m) nuevo" */
         const char *par = strstr(p, " (");
-        if (par) say(0, "Prize: %.*s%s. X turns the card over, A closes it", (int)(par - p), p, strstr(par, " nuevo") ? ", new" : "");
+        char card[900];
+        if (par && board_skill_card(atoi(par + 5), card, sizeof card, 0))
+            say(0, "Prize: %s%s. %s. X turns the card over, A closes it", board_skill_name(atoi(par + 5)), strstr(par, " nuevo") ? ", new" : "", card);
+        else if (par) say(0, "Prize: %.*s%s. X turns the card over, A closes it", (int)(par - p), p, strstr(par, " nuevo") ? ", new" : "");
         return;
     }
 }
@@ -347,6 +355,7 @@ static void open_log(void) {
         for (char *ln = buf, *nl; ln && *ln; ln = nl ? nl + 1 : NULL) {
             nl = strchr(ln, '\n'); if (nl) *nl = 0;
             if (strstr(ln, "dbz3 nave: ") || strstr(ln, "dbz3 misiones: ")) handle(ln);
+            else if (strstr(ln, "dbz3 tablero b2: ")) board_line(ln, 1);
             else if (strstr(ln, "dbz3 pasarela: ")) hercule_line(ln, 1);
         }
         g_silent = 0;
@@ -356,10 +365,25 @@ static void open_log(void) {
     log_line("ship: following %ls", best);
 }
 
-int ship_busy(void) { return g_active || g_b2menu > 0; }
+int ship_busy(void) { return (g_active || g_b2menu > 0 || board_on()) && !port_native(); }
+
+/* The game's own Edit Skills, opened from the ship or the Dragon World board: it was asked
+ * for, and the main menu (which runs under the port's screens) is gone until it closes. */
+static int g_native;                   /* 1 asked for, 2 open */
+int port_native(void) { return g_native == 2; }
+void port_native_ask(void) { g_native = 1; }
+static void native_poll(void) {
+    static DWORD since;
+    if (!g_native) { since = 0; return; }
+    if (!since) since = GetTickCount() | 1;
+    int menu = task_running("# MAIN MENU #");
+    if (g_native == 1 && !menu) g_native = 2;
+    else if ((g_native == 2 && menu) || (g_native == 1 && (int)(GetTickCount() - since) > 10000)) { g_native = 0; since = 0; }
+}
 int port_menu_skipped(void) { return g_skip_at && GetTickCount() - g_skip_at < 4000; }
 
 void ship_poll(void) {
+    native_poll();
     static DWORD last_open;
     DWORD now = GetTickCount();
     if (now - last_open > 5000) { last_open = now; open_log(); }
@@ -369,7 +393,7 @@ void ship_poll(void) {
     hercule_poll();
     /* the ship has no highlighted ImGui rows; one of the port's menus being up means we left it */
     /* (the Gateway list stays up for a moment as the ship opens) */
-    if ((g_active || g_b2menu > 0) && im_menu_on() && now - g_enter_at > 4000) { g_active = 0; g_b2menu = -1; g_scr = S_NONE; log_line("ship: left"); }
+    if ((g_active || g_b2menu > 0) && im_menu_on() && now - g_enter_at > 4000) { g_active = 0; g_b2menu = -1; g_scr = S_NONE; board_leave(); log_line("ship: left"); }
     if (g_log == INVALID_HANDLE_VALUE) return;
     char buf[8192];
     DWORD got;
@@ -379,6 +403,7 @@ void ship_poll(void) {
             if (ch == '\n') {
                 g_part[g_npart] = 0;
                 if (strstr(g_part, "dbz3 nave: ") || strstr(g_part, "dbz3 misiones: ")) handle(g_part);
+                else if (strstr(g_part, "dbz3 tablero b2: ")) board_line(g_part, 0);
                 else if (strstr(g_part, "dbz3 pasarela: ")) hercule_line(g_part, 0);
                 else if (strstr(g_part, "dbz3 modos: sin menu final")) g_skip_at = GetTickCount();
                 g_npart = 0;

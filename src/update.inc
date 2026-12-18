@@ -1,8 +1,9 @@
 /* Updating the game port and Budokai 3 Access (included by launch.c).
  *
  * Every start, before the game (so no file is in use), the launcher reads a
- * small update file from the mod's GitHub repository (UPDATE_URL). It names
- * the latest Budokai 3 Access release and the port version that release was
+ * small update file from the mod's GitHub repository (UPDATE_URL; nightly
+ * builds read the nightly branch's file, stable ones main's, see version.h).
+ * It names the latest Budokai 3 Access release and the port version that release was
  * tested with, each with its download link and SHA-256:
  *
  *   { "mod_version": "1.3.0", "mod_url": "...zip", "mod_sha256": "...", "mod_notes": "...",
@@ -33,7 +34,7 @@
  * --fake-version V / --fake-port V (pretend to be V), --update-only (stop
  * after the check), --no-update.
  */
-#define UPDATE_URL L"https://raw.githubusercontent.com/BlindChallengerX/BudokaiAccess/main/update/budokai3.json"
+#define UPDATE_URL L"https://raw.githubusercontent.com/BlindChallengerX/BudokaiAccess/" MOD_CHANNEL_W L"/update/budokai3.json"
 #define RELEASES_PAGE L"github.com/BlindChallengerX/BudokaiAccess/releases"
 #define PORT_PAGE L"github.com/novapowers0/DBZ-Budokai-3-HD-Collection/releases"
 #define UPD_DIR L"B3A-update"            /* short: the port's zip has paths over 100 characters */

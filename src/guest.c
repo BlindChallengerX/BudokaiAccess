@@ -304,6 +304,8 @@ static void run_cmd(char *line) {
         pad_pin((uint32_t)strtoul(a1, NULL, 16), (uint32_t)strtoul(a2, NULL, 0), a3[0] ? atoi(a3) : 5000);
     } else if (!strcmp(cmd, "pad")) {
         pad_inject(a1, a2[0] ? atoi(a2) : 150);
+    } else if (!strcmp(cmd, "mixdump")) {
+        fight_mixdump(atoi(a1));
     } else if (!strcmp(cmd, "imdump")) {
         im_dump();
     } else if (!strcmp(cmd, "unwatch")) {

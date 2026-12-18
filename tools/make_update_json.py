@@ -1,6 +1,7 @@
 """Writes update/budokai3.json, the file "Play Budokai 3 Access.exe" reads at every start
 (src/update.inc). It names the latest mod release and the port version that release was
-tested with. Commit it to the main branch AFTER the release and its zip are published:
+tested with. Commit it to the branch players of that channel follow (MOD_CHANNEL in
+src/version.h: nightly or main; a stable release goes to both) AFTER the release and its zip are published:
 players' launchers act on it as soon as it is on GitHub.
 
   python tools/make_update_json.py --mod 1.3.0 --zip out/release/Budokai3Access-1.3.zip \

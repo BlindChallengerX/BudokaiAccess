@@ -624,14 +624,42 @@ static void sedit_poll(void) {
     g_se_mode = mode; g_se_cur = cur; g_se_tab = mode == 6 ? tab : -1;
 }
 
+/* ---------- Skill List (Edit Skills, third row) ----------
+ * Every skill of every character in one list; Left / Right jump to the next
+ * character's. Task "ESS LIST MAIN", object at *(823ee748): +0x48 row on
+ * screen, +0x4c rows scrolled, +0x58 number of skills, +0x154 the capsule IDs
+ * in list order (16 bit). Owned: byte G+0x2afe9+ID, as in menus.c. Y leaves. */
+#define SKLIST_PTR 0x823ee748u
+static int g_skl_pos = -1;
+static int sklist_say(int interrupt, int full) {
+    uint32_t o = task_running("ESS LIST MAIN") ? g32(SKLIST_PTR) : 0;
+    if (!o || !guest_ok(o, 0x600)) return 0;
+    int pos = s32(o + 0x48) + s32(o + 0x4c), n = s32(o + 0x58);
+    if (n <= 0 || n > 600 || pos < 0 || pos >= n) return 0;
+    int id = g16(o + 0x154 + 2 * (uint32_t)pos), c = caps_cost(id);
+    char cost[32] = "";
+    if (full && c) snprintf(cost, sizeof cost, ", %d slot%s", c, c == 1 ? "" : "s");
+    speakf(interrupt, "%s%s%s, %d of %d", capsule_name(id), cost, g8(0x824ba110u + 0x2afe9 + (uint32_t)id) ? "" : ", not owned", pos + 1, n);
+    return 1;
+}
+static void sklist_poll(void) {
+    uint32_t o = task_running("ESS LIST MAIN") ? g32(SKLIST_PTR) : 0;
+    if (!o || !guest_ok(o, 0x600)) { if (g_skl_pos != -1) text_mute_list(0); g_skl_pos = -1; return; }
+    text_mute_list(LIST_NAMES_PACK);
+    int pos = s32(o + 0x48) + s32(o + 0x4c), fresh = g_skl_pos == -1;
+    if (pos == g_skl_pos) return;
+    if (sklist_say(!fresh, 1)) g_skl_pos = pos;
+}
+
 /* F5 with the field menu, Battle Estimation or level up open. */
-int du_menu_read(void) { return evq_say(1, 1) || sedit_say(1, 1) || status_say(1) || fmenu_say(1) || est_say(1) || lv_say(1, 1); }
+int du_menu_read(void) { return evq_say(1, 1) || sedit_say(1, 1) || sklist_say(1, 1) || status_say(1) || fmenu_say(1) || est_say(1) || lv_say(1, 1); }
 
 void du_poll(void) {
     fmenu_poll();
     money_poll();
     status_poll();
     sedit_poll();
+    sklist_poll();
     est_poll();
     lv_poll();
     evq_poll();

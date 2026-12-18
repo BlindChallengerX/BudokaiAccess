@@ -38,6 +38,9 @@
 #include "prism.h"
 #include "version.h"
 #define MOD_VERSION_PLAIN MOD_VERSION
+#define WIDE2(s) L##s
+#define WIDE(s) WIDE2(s)
+#define MOD_CHANNEL_W WIDE(MOD_CHANNEL)
 
 static wchar_t g_dir[MAX_PATH];
 static FILE *g_log;
@@ -357,7 +360,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     wchar_t logp[MAX_PATH];
     swprintf(logp, MAX_PATH, L"%lsBudokai3Access\\launch.log", g_dir);
     g_log = _wfopen(logp, L"a, ccs=UTF-8");
-    logw(L"Budokai 3 Access launcher %hs", MOD_VERSION);
+    logw(L"Budokai 3 Access launcher %hs (%hs)", MOD_VERSION, MOD_CHANNEL);
 
     /* the launcher's own arguments */
     static wchar_t args[4 * MAX_PATH];

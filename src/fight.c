@@ -8,12 +8,15 @@
  * high the opponent is, and on which side of the screen the opponent is,
  * which is what forward and back on the stick depend on.
  *
- * During a fight a distance sound plays, chosen with Shift+F6: a subtle hum
- * (default; soft sine, 110 Hz far to 330 Hz touching, louder when closer), a
- * steady tone (as in Tekken 3 Access: 880 Hz touching, 220 Hz far, reedy when
- * the opponent is on the left and smooth on the right), or off. Either is
- * panned to the opponent's side of the screen. A soft chirp every so often
- * slides up when the opponent is above you and down when below. The tone runs from "Fight!" until the round ends and is
+ * During a fight a distance sound plays, chosen with Shift+F6: clicks
+ * (default, as in MK9 Access: about 2 a second far away up to 12 a second
+ * touching; higher pitched while the opponent is above you, lower while
+ * below), a subtle hum (soft sine, 110 Hz far to 330 Hz touching, louder when
+ * closer), a steady tone (as in Tekken 3 Access: 880 Hz touching, 220 Hz far,
+ * reedy when the opponent is on the left and smooth on the right), or off.
+ * All are panned to the opponent's side of the screen. With the hum and the
+ * tone, a soft chirp every so often slides up when the opponent is above you
+ * and down when below. The sound runs from "Fight!" until the round ends and is
  * quiet while the game is paused, the Ultimate minigame or a Dragon Rush.
  *
  * Which side is you: in World Tournament the human is sometimes player 2.
@@ -36,23 +39,37 @@
 volatile int g_beeps_on = 1;   /* Dragon Universe guide beep (Shift+F6 in the field) */
 
 /* Fight distance sound (Shift+F6 in a fight), kept in
- * Budokai3Access\distance_sound.txt: 0 off, 1 subtle hum (default; a soft low
- * sine, as in Soulcalibur II Access), 2 the steady Tekken 3 style tone. Off
+ * Budokai3Access\distance_sound.txt: 0 off, 1 subtle hum (a soft low sine, as
+ * in Soulcalibur II Access), 2 the steady Tekken 3 style tone, 3 clicks
+ * (default). The hum was the default up to 1.2, so a "subtle" saved by then
+ * turns into clicks once (settings.ini remembers it did). Off
  * only silences the distance: the ring edge knock, the Ultimate meter and
  * the Dragon Universe guide keep playing. */
 #define DIST_OFF 0
 #define DIST_SUBTLE 1
 #define DIST_STEADY 2
-static volatile int g_dist_mode = DIST_SUBTLE;
+#define DIST_CLICKS 3
+/* the fights the title screen shows by itself between its videos: nobody plays them */
+static int title_demo(void) { return task_running("FIX MAIN[DEMO]"); }
+
+static volatile int g_dist_mode = DIST_CLICKS;
+static volatile int g_dist_preview;   /* clicks still to play as a sample, from the settings menu */
 static void dist_path(wchar_t *p) { swprintf(p, MAX_PATH, L"%lsdistance_sound.txt", g_mod_dir); }
+static void dist_save(void) {
+    static const char *const names[] = { "off", "subtle", "steady", "clicks" };
+    wchar_t p[MAX_PATH]; dist_path(p);
+    FILE *f = _wfopen(p, L"w");
+    if (f) { fprintf(f, "%s\n", names[g_dist_mode]); fclose(f); }
+}
 static void dist_load(void) {
     wchar_t p[MAX_PATH]; dist_path(p);
     FILE *f = _wfopen(p, L"r");
     if (!f) return;
     char w[32] = "";
     if (fscanf(f, "%31s", w) == 1)
-        g_dist_mode = !strcmp(w, "off") ? DIST_OFF : !strcmp(w, "steady") ? DIST_STEADY : DIST_SUBTLE;
+        g_dist_mode = !strcmp(w, "off") ? DIST_OFF : !strcmp(w, "steady") ? DIST_STEADY : !strcmp(w, "subtle") ? DIST_SUBTLE : DIST_CLICKS;
     fclose(f);
+    if (settings_once(L"clicks_default") && g_dist_mode == DIST_SUBTLE) { g_dist_mode = DIST_CLICKS; dist_save(); }
 }
 
 /* Volume of all the mod's sounds, in percent (Page Up / Page Down), kept in
@@ -199,7 +216,7 @@ void fight_poll(void) {
     int active = battle && geometry(&d, &s, &dy);
     EnterCriticalSection(&g_lock);
     s_active = active;
-    s_quiet = !s_round || im_tactics_on() || hercule_scene() || task_running("[FIX]PSDRW") || s_ult_on || task_running("[FIX]DRUSH")
+    s_quiet = !s_round || im_tactics_on() || title_demo() || hercule_scene() || task_running("[FIX]PSDRW") || s_ult_on || task_running("[FIX]DRUSH")
               || task_running("[PLY] SCR INPUT") || task_running("HM CHARGE LINE")   /* scripted rush scenes, Hyper Mode dash */
               || task_running("[FIX]ULT") || task_running("[FIX]ULT DRAW");   /* the whole Ultimate, not just the presses */
     if (active) { s_dist = d; s_side = s; s_dy = dy; s_update = GetTickCount(); }
@@ -246,26 +263,30 @@ void fight_toggle_beeps(void) {
     speak(g_beeps_on ? L"Guide beep on" : L"Guide beep off", 1);
 }
 
-/* Distance sound for the settings menu, in the order subtle hum, steady tone, off. */
-static const int k_dist_order[3] = { DIST_SUBTLE, DIST_STEADY, DIST_OFF };
+/* Distance sound for the settings menu, in the order clicks, subtle hum, steady tone, off. */
+static const int k_dist_order[4] = { DIST_CLICKS, DIST_SUBTLE, DIST_STEADY, DIST_OFF };
 const wchar_t *fight_distance_name(void) {
-    return g_dist_mode == DIST_SUBTLE ? L"subtle hum" : g_dist_mode == DIST_STEADY ? L"steady tone" : L"off";
+    return g_dist_mode == DIST_CLICKS ? L"clicks" : g_dist_mode == DIST_SUBTLE ? L"subtle hum" : g_dist_mode == DIST_STEADY ? L"steady tone" : L"off";
 }
 void fight_distance_step(int dir) {
     int i = 0;
-    while (i < 3 && k_dist_order[i] != g_dist_mode) i++;
-    g_dist_mode = k_dist_order[((i % 3) + dir + 3) % 3];
-    static const char *const names[] = { "off", "subtle", "steady" };
-    wchar_t p[MAX_PATH]; dist_path(p);
-    FILE *f = _wfopen(p, L"w");
-    if (f) { fprintf(f, "%s\n", names[g_dist_mode]); fclose(f); }
+    while (i < 4 && k_dist_order[i] != g_dist_mode) i++;
+    g_dist_mode = k_dist_order[((i % 4) + dir + 4) % 4];
+    dist_save();
+}
+/* a moment of the chosen sound, for the settings menu */
+static void fight_tone_soft(float f, float sec, float gain);
+void fight_distance_sample(void) {
+    g_dist_preview = g_dist_mode == DIST_CLICKS ? 4 : 0;
+    if (g_dist_mode == DIST_SUBTLE) fight_tone_soft(220, 0.5f, 0.07f);
+    if (g_dist_mode == DIST_STEADY) fight_tone_soft(440, 0.5f, 0.13f);
 }
 
-/* Shift+F6 in a fight or menu: subtle hum, steady tone, off, and round. */
+/* Shift+F6 in a fight or menu: clicks, subtle hum, steady tone, off, and round. */
 void fight_cycle_distance(void) {
     fight_distance_step(1);
-    speak(g_dist_mode == DIST_SUBTLE ? L"Distance sound: subtle hum"
-          : g_dist_mode == DIST_STEADY ? L"Distance sound: steady tone" : L"Distance sound off", 1);
+    if (g_dist_mode == DIST_OFF) speak(L"Distance sound off", 1);
+    else { wchar_t w[64]; swprintf(w, 64, L"Distance sound: %ls", fight_distance_name()); speak(w, 1); }
 }
 
 int fight_get_volume(void) { return g_vol; }
@@ -299,7 +320,7 @@ static void health_poll(void) {
     if (!s_round) return;            /* only while a round is on, not on the screens after it */
     int p = pct(a.hp, a.hpmax);
     int band = p > 50 ? 2 : p > 25 ? 1 : 0;
-    if (band < g_hp_band) speakf(0, band == 1 ? "Health below half" : "Health low, %d percent", p);
+    if (band < g_hp_band && opt_on(OPT_HEALTH)) speakf(0, band == 1 ? "Health below half" : "Health low, %d percent", p);
     g_hp_band = band;
 }
 
@@ -331,11 +352,30 @@ static void voice_mix(Voice *v, float *l, float *r) {
     v->pos += 1;
 }
 
+/* One distance click: a short wooden tick (MK9 Access), keeping the pitch, side and
+ * loudness it started with. */
+typedef struct { float t, freq, gain, pan; int on; } Click;
+static void click_mix(Click *c, float *l, float *r) {
+    if (!c->on) return;
+    static uint32_t seed = 0x1234567;
+    float t = c->t;
+    if (t >= 0.05f) { c->on = 0; return; }
+    seed = seed * 1664525u + 1013904223u;
+    float noise = (float)(int32_t)seed / 2147483648.0f;
+    float env = (t < 0.0006f ? t / 0.0006f : 1.0f) * (t > 0.045f ? (0.05f - t) / 0.005f : 1.0f);
+    float s = sinf(6.2831853f * c->freq * t) * expf(-t / 0.009f) + 0.35f * sinf(6.2831853f * 2.76f * c->freq * t) * expf(-t / 0.0035f)
+              + 0.25f * noise * expf(-t / 0.0012f);
+    s *= env * c->gain;
+    float a = (c->pan + 1.0f) * 0.7853982f;
+    *l += s * cosf(a); *r += s * sinf(a);
+    c->t = t + 1.0f / RATE;
+}
+
 /* Ultimate meter tone: a continuous tone whose pitch follows a 0..100 meter. */
 static float s_ult_phase, s_ult_freq, s_ult_gain;
 
 static void ult_mix(float *l, float *r) {
-    float target_gain = s_ult_on ? 0.16f : 0.0f;
+    float target_gain = s_ult_on && opt_on(OPT_ULT) ? 0.16f : 0.0f;
     float target_freq = 220.0f * powf(2.0f, s_ult_level / 100.0f * 2.0f);   /* two octaves over the sweep */
     s_ult_gain += (target_gain - s_ult_gain) * 0.002f;
     /* follow the pitch quickly, but snap down when the meter wraps */
@@ -357,8 +397,35 @@ void fight_tone(int slot, float f0, float f1, float seconds, float gain, float p
     LeaveCriticalSection(&g_lock);
 }
 
+static void fight_tone_soft(float f, float sec, float gain) { fight_tone(3, f, f, sec, gain, 0); }
+
 static volatile int g_audio_stop;
 static HANDLE g_audio_thread;
+
+/* Testing: "mixdump SECONDS" in cmd.txt saves what the mod itself plays (no game sound) to
+ * mixdump.raw (44100 Hz, 16 bit, stereo), and the distance, side and height at each buffer
+ * to mixdump.csv. */
+static short *g_dump; static float *g_dump_pos; static volatile int g_dump_left; static int g_dump_n;
+void fight_mixdump(int seconds) {
+    if (g_dump_left || seconds < 1 || seconds > 60) return;
+    g_dump_n = seconds * RATE / FRAMES;
+    g_dump = malloc((size_t)g_dump_n * FRAMES * 4); g_dump_pos = malloc((size_t)g_dump_n * 12);
+    if (g_dump && g_dump_pos) g_dump_left = g_dump_n;
+}
+static void dump_buffer(const short *out, float dist, float side, float dy) {
+    if (!g_dump_left) return;
+    int k = g_dump_n - g_dump_left;
+    memcpy(g_dump + (size_t)k * FRAMES * 2, out, FRAMES * 4);
+    g_dump_pos[3 * k] = dist; g_dump_pos[3 * k + 1] = side; g_dump_pos[3 * k + 2] = dy;
+    if (--g_dump_left) return;
+    wchar_t p[MAX_PATH]; swprintf(p, MAX_PATH, L"%lsmixdump.raw", g_mod_dir);
+    FILE *f = _wfopen(p, L"wb");
+    if (f) { fwrite(g_dump, FRAMES * 4, (size_t)g_dump_n, f); fclose(f); }
+    swprintf(p, MAX_PATH, L"%lsmixdump.csv", g_mod_dir);
+    if ((f = _wfopen(p, L"w"))) { for (int i = 0; i < g_dump_n; i++) fprintf(f, "%.2f,%.3f,%.2f\n", g_dump_pos[3 * i], g_dump_pos[3 * i + 1], g_dump_pos[3 * i + 2]); fclose(f); }
+    free(g_dump); free(g_dump_pos); g_dump = NULL; g_dump_pos = NULL;
+    log_line("mixdump written");
+}
 
 static DWORD WINAPI audio_thread(LPVOID unused) {
     (void)unused;
@@ -382,6 +449,9 @@ static DWORD WINAPI audio_thread(LPVOID unused) {
     }
     log_line("audio: distance indicator ready");
     Voice chirp = { 0 }, thump = { 0 };
+    Click click = { 0 };
+    double click_phase = 0.999;      /* runs to 1, then a click: the first one comes at once */
+    int high = 0;                    /* opponent above (1) or below (-1), with some slack */
     double until_chirp = 0, until_thump = 0;
     float t_phase = 0, t_freq = 440, t_gain = 0, t_pan = 0, t_reed = 0;
     int t_left = 0, was_tone = 0;
@@ -389,7 +459,7 @@ static DWORD WINAPI audio_thread(LPVOID unused) {
         WaitForSingleObject(ev, 100);
         for (int i = 0; i < NBUF; i++) {
             if (!(hdr[i].dwFlags & WHDR_DONE)) continue;
-            int active, live, tone, mode = g_dist_mode; float dist, side, dy, edge, epan;
+            int active, live, tone, mode = g_dist_mode, height = opt_on(OPT_HEIGHT), edge_on = opt_on(OPT_EDGE); float dist, side, dy, edge, epan;
             EnterCriticalSection(&g_lock);
             active = s_active && game_has_focus() && GetTickCount() - s_update < 500;
             live = active && !s_quiet;               /* a round is on: edge knock */
@@ -406,8 +476,12 @@ static DWORD WINAPI audio_thread(LPVOID unused) {
                 /* subtle hum (Soulcalibur II Access): a soft sine, 110 Hz far
                  * up to 330 Hz touching, and quieter the farther away */
                 want_freq = 110.0f * powf(3.0f, close);
-                want_gain = tone ? 0.025f + 0.055f * close : 0.0f;
+                want_gain = tone && mode == DIST_SUBTLE ? 0.025f + 0.055f * close : 0.0f;
             }
+            if (high == 1 ? dy < 2.5f : dy > 4.0f) high = high == 1 ? 0 : 1;
+            else if (high == -1 ? dy > -2.5f : dy < -4.0f) high = high == -1 ? 0 : -1;
+            int clicks = tone && mode == DIST_CLICKS;
+            double click_step = 1.0 / (0.450 * pow(0.085 / 0.450, close) * RATE);
             int smooth_only = mode != DIST_STEADY;   /* the hum has no reedy left side; pan says it */
             if (tone != was_tone) { was_tone = tone; log_line("distance tone %s", tone ? "on" : "off"); }
             float want_pan = dist < 3.0f ? 0.0f : clampf(side * 0.6f, -0.6f, 0.6f);
@@ -429,10 +503,22 @@ static DWORD WINAPI audio_thread(LPVOID unused) {
                 }
                 t_phase += 6.2831853f * t_freq / RATE;
                 if (t_phase > 6.2831853f) t_phase -= 6.2831853f;
+                if (clicks || g_dist_preview > 0) {
+                    click_phase += clicks ? click_step : 5.0 / RATE;
+                    if (click_phase >= 1.0) {
+                        click_phase -= 1.0;
+                        click.on = 1; click.t = 0;
+                        click.freq = !clicks || !height || !high ? 700.0f : high > 0 ? 935.0f : 525.0f;
+                        click.gain = 0.075f + 0.035f * (clicks ? close : 0.5f);
+                        click.pan = !clicks || dist < 3.0f ? 0.0f : clampf(side * 0.8f, -0.8f, 0.8f);
+                        if (!clicks) g_dist_preview--;
+                    }
+                } else click_phase = 0.999;
+                click_mix(&click, &l, &r);
                 if (active) {
                     /* height: a soft chirp from the opponent's side, sliding up
                      * when they are above you, down when below */
-                    if (tone && (dy > 4.0f || dy < -4.0f) && until_chirp <= 0) {
+                    if (tone && height && mode != DIST_CLICKS && (dy > 4.0f || dy < -4.0f) && until_chirp <= 0) {
                         float f0 = mode == DIST_STEADY ? want_freq * 1.5f : want_freq * 2.0f;
                         voice_start(&chirp, f0, dy > 0 ? f0 * 1.5f : f0 / 1.5f, 0.09f,
                                     mode == DIST_STEADY ? 0.08f : 0.045f, want_pan);
@@ -441,7 +527,7 @@ static DWORD WINAPI audio_thread(LPVOID unused) {
                     /* ring edge: a short, loud knock from the edge's side (a quick pitch
                      * drop), about 2 a second at the outer range up to 14 a second at
                      * the very edge, and louder the closer you are */
-                    if (live && edge < EDGE_SOUND && until_thump <= 0) {
+                    if (live && edge_on && edge < EDGE_SOUND && until_thump <= 0) {
                         float closeness = 1.0f - clampf(edge / EDGE_SOUND, 0, 1);
                         voice_start(&thump, 240.0f + 80.0f * closeness, 110.0f, 0.045f, 0.60f + 0.30f * closeness, clampf(epan, -1, 1) * 0.9f);
                         until_thump = (0.07 + 0.43 * (1.0f - closeness)) * RATE;
@@ -457,6 +543,7 @@ static DWORD WINAPI audio_thread(LPVOID unused) {
                 out[2 * n + 1] = (short)(clampf(r * vol, -1, 1) * 32000);
             }
             LeaveCriticalSection(&g_lock);
+            dump_buffer(out, dist, side, dy);
             waveOutWrite(wo, &hdr[i], sizeof hdr[i]);
         }
     }
@@ -514,7 +601,7 @@ static void ult_poll(void) {
     int active = presses < 3;   /* plays whatever the distance sound setting */
     s_ult_on = active;
     s_ult_level = me;
-    if (active && me < g_ult_prev - 30)
+    if (active && me < g_ult_prev - 30 && opt_on(OPT_ULT))
         fight_tone(2, 330, 330, 0.06f, 0.18f, 0);         /* meter started over */
     g_ult_prev = me;
 }
@@ -549,7 +636,9 @@ static void drush_poll(void) {
     int me_id = b && guest_ok(b + 0xf20, 4) ? (int8_t)g8(b + 0xf20 + (uint32_t)g_side) : g_side;
     int attack = (int16_t)g16(w + 0x20) == me_id;
     int my_slot = attack ? 0 : 1;
-    if (g_dr_phase < 0) speak(attack ? L"Dragon Rush! You attack" : L"Dragon Rush! You defend", 1);
+    int say = opt_on(OPT_COMMANDS);
+    if (title_demo()) say = 0;
+    if (g_dr_phase < 0 && say) speak(attack ? L"Dragon Rush! You attack" : L"Dragon Rush! You defend", 1);
     if (phase != g_dr_phase) {
         if (phase == 1) {
             int used = g16(w + 0x18), round = (int16_t)g16(w + 0x32);
@@ -557,13 +646,13 @@ static void drush_poll(void) {
             int n = snprintf(buf, sizeof buf, "%s %d:", attack ? "Attack" : "Guess", round + 1);
             for (int m = 1; m <= 8; m <<= 1)
                 if (!(used & m)) n += snprintf(buf + n, sizeof buf - n, " %s", dr_button(m));
-            speak_utf8(buf, 1);
+            if (say) speak_utf8(buf, 1);
             g_dr_mine = 0;
         } else if (phase == 5) {
             int a = g16(w + 0x1c), d = g16(w + 0x1e);
             int mine = attack ? a : d, theirs = attack ? d : a;
             const char *res = a == d ? (attack ? "Blocked!" : "Blocked it!") : (attack ? "Hit!" : "Hit, you guessed wrong");
-            speakf(1, "You %s, opponent %s. %s", dr_button(mine), dr_button(theirs), res);
+            if (say) speakf(1, "You %s, opponent %s. %s", dr_button(mine), dr_button(theirs), res);
         } else if (phase == 6) {
             /* over: the last reveal said how it ended */
         }
@@ -595,6 +684,7 @@ static void fusion_poll(void) {
     uint32_t w = task_work("[FIX]CMDDRAW");
     if (!w || !guest_ok(w, 0x30)) { g_cmd_phase = -1; return; }
     int phase = (int)g32(w + 4);
+    int say = opt_on(OPT_COMMANDS);
     if (g_cmd_phase < 0) {
         if (!g32(w + 0x14)) return;     /* sequence not set yet */
         int owner = task_running("[MDG]SKL 2P") ? 1 : task_running("[MDG]SKL 1P") ? 0 : g_side;
@@ -604,8 +694,8 @@ static void fusion_poll(void) {
             char buf[160]; int n = snprintf(buf, sizeof buf, "Fusion! Press");
             for (int i = 0; i < 5 && g32(w + 0x14 + 4 * (uint32_t)i); i++)
                 n += snprintf(buf + n, sizeof buf - n, "%s %s", i ? "," : "", action_button((int)g32(w + 0x14 + 4 * (uint32_t)i)));
-            speak_utf8(buf, 1);
-        } else {
+            if (say) speak_utf8(buf, 1);
+        } else if (say) {
             speak(L"Opponent is fusing", 1);
         }
     }
@@ -620,7 +710,8 @@ static void fusion_poll(void) {
     g_cmd_done = done;
     if (phase != g_cmd_phase && phase == 2 && g_cmd_phase >= 0) {
         int failed = (int)g32(w + 0x28) != 0;
-        if (!g_cmd_mine) speak(failed ? L"Opponent's fusion failed" : L"Opponent fused", 1);
+        if (!say) { }
+        else if (!g_cmd_mine) speak(failed ? L"Opponent's fusion failed" : L"Opponent fused", 1);
         else if (!failed) speak(L"Fusion success!", 1);
         else if (g_cmd_t >= gf(w + 0x10) - 2) speakf(1, "Too slow, fusion failed. %d of 5", done);
         else speakf(1, "Wrong button, fusion failed. %d of 5", done);
@@ -651,7 +742,7 @@ static void potara_poll(void) {
     if (g_pt_phase < 0) {
         g_pt_fuser = fuser; g_pt_mine = 0;
         /* short: the whole game is about 3 seconds; picks count from the beep */
-        speak(fuser ? L"Potara! Pick a button, opponent guesses" : L"Opponent's Potara! Guess their button", 1);
+        if (opt_on(OPT_COMMANDS)) speak(fuser ? L"Potara! Pick a button, opponent guesses" : L"Opponent's Potara! Guess their button", 1);
     }
     if (phase == 1 && g_pt_phase == 0) fight_tone(2, 392, 392, 0.08f, 0.22f, 0);    /* go */
     if (phase == 1 && !g_pt_mine && (g16(w + 0x1a) & (fuser ? 1 : 2))) {
@@ -663,7 +754,7 @@ static void potara_poll(void) {
         int mine = fuser ? a : d, theirs = fuser ? d : a;
         const char *res = fuser ? (stopped ? "Guessed, Potara failed" : "Potara success!")
                                 : (stopped ? "You stopped the Potara!" : "Opponent fused");
-        speakf(1, "You %s, opponent %s. %s", dr_button(mine), dr_button(theirs), res);
+        if (opt_on(OPT_COMMANDS)) speakf(1, "You %s, opponent %s. %s", dr_button(mine), dr_button(theirs), res);
     }
     g_pt_phase = phase;
 }
@@ -694,14 +785,14 @@ static const char *const k_round_end[] = {
 static void announce_poll(void) {
     for (unsigned i = 0; i < sizeof k_msgs / sizeof k_msgs[0]; i++) {
         int on = task_running(k_msgs[i].task);
-        if (on && !g_msg_seen[i] && !im_tactics_on() && !hercule_scene()) {   /* Dragon Tactics' and Hercule's scene fights say nothing */
+        if (on && !g_msg_seen[i] && !im_tactics_on() && !title_demo() && !hercule_scene()) {   /* Dragon Tactics' and Hercule's scene fights say nothing */
             /* "... 1P" / "... 2P" messages are about a side; the texts are
              * written for you being player 1, so take the partner's when
              * you are player 2 (the pairs sit next to each other). */
             unsigned j = i;
             size_t n = strlen(k_msgs[i].task);
             if (g_side && n > 2 && k_msgs[i].task[n - 1] == 'P') j = i ^ 1;
-            speak_utf8(k_msgs[j].say, 1);
+            if (opt_on(OPT_ANNOUNCE)) speak_utf8(k_msgs[j].say, 1);
             if (!strcmp(k_msgs[i].task, "[MSG]Fight")) s_round = 1;
             for (unsigned k = 0; k < sizeof k_round_end / sizeof k_round_end[0]; k++)
                 if (!strcmp(k_msgs[i].task, k_round_end[k])) s_round = 0;

@@ -900,9 +900,10 @@ static void trl_poll(void) {
 }
 
 void menus_poll(void) {
+    static DWORD came;   /* when the cursor reached a port row: the press that did it can be counted a moment late */
     /* Babidi's ship runs over the main menu, which shows for a moment after each fight */
     /* so does the Legend of Hercule, between its scenes and fights */
-    if (ship_busy() || hercule_busy()) { for (int i = 0; i < NMENUS; i++) k_menus[i].last = -1; return; }
+    if (ship_busy() || hercule_busy()) { for (int i = 0; i < NMENUS; i++) k_menus[i].last = -1; text_mute_all(task_running("# MAIN MENU #")); return; }
     for (int i = 0; i < NMENUS; i++) {
         Menu *m = &k_menus[i];
         uint32_t w = menu_base(m);
@@ -913,20 +914,33 @@ void menus_poll(void) {
         int c = m->size == 4 ? (int)g32(w + m->cursor_off) : g8(w + m->cursor_off);
         /* Port 1.5.5: leaving Online goes back to the HUB, which opens over the main menu
          * (the menu's cursor is on Dueling then): stay quiet as on the HUB row. */
-        if (m->last == -1 && m->closed_on_extra && !strcmp(m->task, "# MAIN MENU #")) { m->on_extra = 1; m->moves = g_pad_moves; m->last = -2; }
+        if (m->last == -1 && (m->closed_on_extra || im_tactics_on()) && !strcmp(m->task, "# MAIN MENU #")) { m->on_extra = 1; m->moves = g_pad_moves; m->last = -2; }
         m->closed_on_extra = 0;
         /* On a port row the game's cursor stays where it was; imgui.c reads the row.
          * Coming back from it, say the game's item again. */
         if (m->extra) {
             int on = im_row_on() || im_menu_on();      /* a port screen over the menu (ONLINE) too */
-            if (on) { if (!m->on_extra) m->moves = g_pad_moves; m->on_extra = 1; continue; }   /* the description fades after the press that leaves */
+            static DWORD bare;               /* since when nothing of the port is drawn over the main menu */
+            if (on) {
+                bare = 0;
+                if (!m->on_extra) came = GetTickCount();
+                if (!m->on_extra || GetTickCount() - came < 200) m->moves = g_pad_moves;
+                m->on_extra = 1;
+                continue;
+            }   /* the description fades after the press that leaves */
             /* Inside the HUB screen (its last row was not the main menu's HUB row) the game's
              * cursor sits on 0 underneath and the descriptions blink out between rows; presses
              * there don't count, so backing out waits for the HUB row's description. */
-            if (m->on_extra && !strcmp(m->task, "# MAIN MENU #") && strcmp(im_row(), "HUB") && (im_port_recent(800) || im_any_text())) { m->moves = g_pad_moves; continue; }
+            if (m->on_extra && !strcmp(m->task, "# MAIN MENU #") && strcmp(im_row(), "HUB") && (im_port_recent(800) || im_any_text())) { bare = 0; m->moves = g_pad_moves; continue; }
             /* The row's description is gone: back on the game's rows only after up or down
              * (not while the row's own screen, the HUB or ONLINE, opens over the menu). */
-            if (m->on_extra && g_pad_moves == m->moves) continue;
+            if (m->on_extra && g_pad_moves == m->moves) {
+                /* ... or once a port screen (a result, a challenge list) has closed over the main menu for good */
+                int up = strcmp(m->task, "# MAIN MENU #") || im_tactics_on() || im_screen_text();
+                if (up || !bare) bare = up ? 0 : GetTickCount() | 1;
+                if (!bare || (int)(GetTickCount() - bare) < 1500) continue;
+                bare = 0;
+            }
             if (m->on_extra) { m->on_extra = 0; m->last = -2; }
         }
         if (c < 0 || c >= m->count || c == m->last) { m->wait0 = 0; continue; }
@@ -935,7 +949,7 @@ void menus_poll(void) {
          * description a moment to show before saying the first item. */
         int hub = m->extra && !strcmp(m->task, "# MAIN MENU #");
         if (hub && c == 0 && m->last >= 1 && m->last == menu_rows(m) - 1) {
-            m->on_extra = 1; m->moves = g_pad_moves; m->last = -2; continue;
+            m->on_extra = 1; m->moves = g_pad_moves; m->last = -2; came = GetTickCount(); continue;
         }
         if (hub && c == 0 && m->last != -1) {
             if (!m->wait0) m->wait0 = GetTickCount();
@@ -955,7 +969,7 @@ void menus_poll(void) {
     /* Words these readers speak themselves stay quiet in the text reader. */
     int yes_no = text_visible(PAUSE_TEXTS, 13) && text_visible(PAUSE_TEXTS, 14);   /* its reader says title and answer */
     text_mute_pack(task_running("ESS MAIN") ? CAPSULE_NAMES : (g_pause_row >= 0 || g_layout >= 0 || yes_no || ship_busy()) ? PAUSE_TEXTS : 0);
-    text_mute_all(g_skill_row >= 0 || g_strsel_last >= 0 || task_running("# MAIN MENU #"));   /* main menu: just the mode, not Goku's comments */   /* story select: its reader says name, level, stats */
+    text_mute_all(g_skill_row >= 0 || g_strsel_last >= 0 || task_running("ESS LIST MAIN") || task_running("# MAIN MENU #"));   /* main menu: just the mode, not Goku's comments */   /* story select: its reader says name, level, stats */
     cs_poll();                 /* after the mute above: it mutes the name pictures itself */
     wish_poll();               /* after the mute above too */
     nl_poll();

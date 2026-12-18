@@ -149,7 +149,7 @@ __declspec(dllexport) void core_start(void) {
     wchar_t logpath[MAX_PATH];
     swprintf(logpath, MAX_PATH, L"%lsBudokai3Access.log", g_mod_dir);
     g_logf = _wfopen(logpath, L"a");
-    log_line("Budokai3Access " MOD_VERSION " starting");
+    log_line("Budokai3Access " MOD_VERSION " (" MOD_CHANNEL ") starting");
     speech_init();
     buttons_load();
     g_stop = 0;
