@@ -93,7 +93,8 @@ NEW IN 1.3.0 (PORT 1.5.7.2)
 - Updates for the mod and the game port, offered when you start the game
   (see UPDATES). Players on port 1.4 are taken straight to 1.5.7.2.
 - Dragon World, Budokai 2's story board (HUB > Gateway > Budokai 2), is
-  read and can be played from start to finish. See DRAGON WORLD below.
+  read: the map and every way on, the turns, the story with who speaks,
+  the fights' rules, skills, wishes and results. See DRAGON WORLD below.
 - The fight distance sound is now clicks: faster the closer the opponent
   is. The hum and the steady tone are still there in the settings.
 - F11: the mod settings menu with every setting in one place, and a switch
@@ -672,7 +673,9 @@ Y or Start  Pause menu: Exit, Restart Dragon World.
 RB          Edit Skills, the game's own screen. Y leaves it.
 RT          Status of every fighter. RT again closes it.
 
-Shenron's wishes and the prize cards are read as you move. The F11 menu has
+With all seven Dragon Balls at the end of a stage, Shenron comes: Start
+skips his arrival, A goes on to the wishes, and the D-pad and A choose one.
+The wishes and the prize cards are read as you move. The F11 menu has
 three settings for this board: story text, enemy moves and button hints.
 
 
@@ -711,7 +714,9 @@ overlay), so the mod stays off those.
 
 NOT DONE YET
 
-- The Dragon Radar and the map screen are not read yet.
+- Dragon Universe: the Dragon Radar and the map screen are not read yet.
+- Dragon Budokai Survivors: sounds for what is on the field.
+- Dragon Tactics: the board.
 - A sound for dodging.
 
 

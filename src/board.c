@@ -478,7 +478,8 @@ static int s_turn = -1, s_sel = -1, s_moves = -1; /* what the last "your turn" w
 
 static int fighting(void) { return task_running("[BTL] MAIN") || task_running("[PLY] MAIN"); }
 int board_on(void) { return s_on && !fighting() && !port_native(); }
-int board_quiet(void) { return board_on() && s_readable; }
+static DWORD s_read_at;                          /* when it last did: between two stages it doesn't for a moment */
+int board_quiet(void) { return board_on() && (s_readable || (s_read_at && GetTickCount() - s_read_at < 4000)); }
 
 static void window(const char *fmt, ...) {
     va_list ap; va_start(ap, fmt); vsnprintf(s_window, sizeof s_window, fmt, ap); va_end(ap);
@@ -791,7 +792,7 @@ void board_poll(void) {
     if (fighting()) return;                      /* the board stands still meanwhile: what the fight changed is said after it */
     Look *L = &A, *P = &B;
     if (!look(L)) { s_readable = 0; return; }
-    s_readable = 1;
+    s_readable = 1; s_read_at = GetTickCount();
     number_pieces(L);
 
     scene_poll(L, P);
