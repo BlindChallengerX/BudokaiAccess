@@ -1,0 +1,10 @@
+{
+  "mod_version": "1.3.0",
+  "mod_url": "https://github.com/BlindChallengerX/BudokaiAccess/releases/download/nightly-2026-12-18/Budokai3Access-1.3.zip",
+  "mod_sha256": "3d6cc2760777a378a42356d74dbb435c9deeb927e99a53f648898fc992183ce2",
+  "mod_notes": "Dragon World, the Budokai 2 story board, is read: ways on, turns, story, fights and wishes.\nDistance clicks are the new default fight sound.\nF11 opens a menu with a switch for every sound and announcement.\nDragon Rogue, Survivors menus, the Hero Mode creator and the Skill List are read.",
+  "port_version": "1.5.7.2",
+  "port_url": "https://github.com/novapowers0/DBZ-Budokai-3-HD-Collection/releases/download/v1.5.7.2/DBZ-Budokai-3-HD-Collection-v1.5.7.2.zip",
+  "port_sha256": "6ae227085dbf18470be70eaf5011b11ac071779226d4628f7adab91c3ba4a397",
+  "port_size": 226155033
+}
